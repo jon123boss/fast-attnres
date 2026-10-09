@@ -35,7 +35,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install "setuptools>=68" wheel "build>=1" "twine>=5" "numpy>=1.24,<3" "matplotlib==3.8.0"
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.0
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.10.0
       - name: Check tag matches project version
         env:
           RELEASE_TAG: ${{ github.ref_name }}
@@ -134,10 +134,15 @@ jobs:
               names = {member.name for member in archive.getmembers()}
           required_files = {"results/final_sweep/manifest.json",
                             "results/final_sweep/evidence.tar.gz",
-                            "results/final_sweep/audit.json", "release-audit.json"}
+                            "results/final_sweep/audit.json", "release-audit.json",
+                            "results/multiquery_h100/manifest.json",
+                            "results/multiquery_h100/measured-source.tar.gz",
+                            "results/multiquery_h100/release-qualification.json",
+                            "results/multiquery_h100/release-qualification.tar.gz",
+                            "results/multiquery_h100/query_count_steps.json"}
           if not required_files <= names:
               raise SystemExit(f"final sweep evidence archive is incomplete: {required_files - names}")
-          if any(name.startswith("results/") and not (name == "results/final_sweep" or name.startswith("results/final_sweep/")) for name in names):
+          if any(name.startswith("results/") and not (name == "results/final_sweep" or name.startswith("results/final_sweep/") or name.startswith("results/multiquery_h100/")) for name in names):
               raise SystemExit("unrelated timing evidence entered the release archive")
           print("verified final sweep evidence archive")
           PY

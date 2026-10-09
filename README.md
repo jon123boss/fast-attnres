@@ -71,8 +71,8 @@ Quarter rank reduces step latency in all ten measured device/workload pairs.
 Install the release with the pinned CUDA runtime:
 
 ```bash
-python -m pip install --index-url https://download.pytorch.org/whl/cu130 torch==2.13.0
-python -m pip install "fast-attnres[cuda]==2.0.1"
+python -m pip install --index-url https://download.pytorch.org/whl/cu126 torch==2.13.0
+python -m pip install "fast-attnres[cuda]==2.1.0"
 ```
 
 For development, clone the repository and run `python -m pip install -e ".[cuda]"`.
@@ -80,7 +80,9 @@ For development, clone the repository and run `python -m pip install -e ".[cuda]
 Version 2 requires CUDA BF16 tensors; the CPU/FP32 execution and exported
 reference from version 1 are no longer part of the public API.
 
-The pinned runtime is Python 3.11, PyTorch 2.13.0 with CUDA 13.0, and Triton 3.7.1.
+The minimum PyTorch version is 2.10. The pinned H100 runtime is Python 3.11,
+PyTorch 2.13.0 with CUDA 12.6, and Triton 3.7.1.
+On B200, use `cu130` instead of `cu126`; multi-query qualification here covers H100.
 
 ## Quickstart: standard AttnRes
 
@@ -101,6 +103,42 @@ The public signature is `attnres(values, query, *, eps=2**-23, scale=1.0)`.
 tensors. The query is `[R]`, with `1 <= R <= D`; the output retains width `D`.
 Values, query, output, and first-order operator gradients are CUDA BF16. Internal
 FP32 accumulators may be used for normalization, logits, softmax, and reductions.
+
+## Multi-query AttnRes
+
+`attnres_multi` reads the same sources with multiple learned queries. Each query
+has its own source weights and full-width output:
+
+```python
+from attnres import attnres_multi
+
+queries = torch.randn(2, 64, device="cuda", dtype=torch.bfloat16, requires_grad=True)
+read_multi = torch.compile(attnres_multi, fullgraph=True, dynamic=False)
+outputs = read_multi(source_list, queries)  # [2, ..., 1024]
+outputs.float().square().mean().backward()
+```
+
+Queries have shape `[M, R]`, with `1 <= M <= 16`; `R=D` gives standard routing
+and `R<D` uses the final `R` source coordinates. Packed, list and tuple sources
+use the same API. Set `output_layout="token_major"` for `[..., M, D]` output.
+For per-token query selection, `attnres_selected(sources, query_bank, ids)` takes
+an `[E, R]` bank and integer `[..., K]` IDs, returning `[..., K, D]`.
+
+### Complete training-step times
+
+![H100 one-query and multi-query training steps](https://raw.githubusercontent.com/jon123boss/fast-attnres/v2.1.0/docs/assets/multiquery_training_step_h100.png)
+
+The four-layer QK/V fixture measures compiled forward, loss, backward and AdamW
+on synthetic tokens. One query shares a read between Q/K and V; two queries
+route those roles separately. The two independent reads provide the matched
+baseline for fusion. These are fixture timings, not the 24-layer results above.
+Bars are medians of 40 randomized rounds; the reduction uses paired time ratios.
+See the [measurements](https://github.com/jon123boss/fast-attnres/blob/v2.1.0/results/multiquery_h100/query_count_steps.json) for the
+workload, runtime and raw samples. Performance depends on shape.
+
+Available since 2.1.0. The graph uses PyTorch 2.10.0 / Triton 3.6.0 on H100.
+Small packed and selected-query reads can be slower than separate compiled reads;
+benchmark your shapes before adopting fusion.
 
 ## Equation
 

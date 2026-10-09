@@ -1,0 +1,163 @@
+{
+  "schema": "attnres.release_qualification.v1",
+  "status": "passed",
+  "version": "2.1.0",
+  "runtime": {
+    "python": "3.11.14",
+    "torch": "2.13.0+cu126",
+    "triton": "3.7.1",
+    "gpu": "NVIDIA H100 80GB HBM3"
+  },
+  "minimum_runtime": {
+    "python": "3.10.18",
+    "torch": "2.10.0+cu126",
+    "triton": "3.6.0",
+    "native": {
+      "total": 456,
+      "passed": 456,
+      "skipped": 0,
+      "failed": 0
+    },
+    "cpu_suite": {
+      "total": 985,
+      "passed": 944,
+      "skipped": 41,
+      "failed": 0
+    }
+  },
+  "full_suite": {
+    "total": 1274,
+    "passed": 1205,
+    "skipped": 69,
+    "failed": 0,
+    "coverage": "Every collected node is accounted for. Unaffected completed nodes are retained; all source_case checks and the new accumulation regression were rerun after the evaluator correction.",
+    "resolved_failures": [
+      {
+        "node": "tests/test_cuda.py::test_block_source_bf16_wide_compiled_graph[shape0]",
+        "failed_report": "pending213.xml",
+        "resolved_report": "source-sum213.xml"
+      },
+      {
+        "node": "tests/test_cuda.py::test_block_source_bf16_wide_compiled_graph[shape1]",
+        "failed_report": "source-sum213.xml",
+        "resolved_report": "source-final213.xml"
+      }
+    ]
+  },
+  "required_successful_exits": [
+    "cpu-final213.exit",
+    "source-final213.exit",
+    "native210.exit",
+    "cpu210.exit",
+    "installed210.exit",
+    "installed-wheel-smoke.exit",
+    "installed-sdist-smoke.exit",
+    "installed-wheel-training213.exit",
+    "installed-sdist-training213.exit",
+    "readme213.exit",
+    "oracle213.exit",
+    "racecheck-213.exit",
+    "memcheck-213.exit",
+    "wide213.exit"
+  ],
+  "sanitizers": {
+    "shapes": 38,
+    "supported_strategy_arms": 142,
+    "forced_online_resource_exclusions": 10,
+    "race_hazards": 0,
+    "memory_errors": 0,
+    "wide_depth_cases": "S129,D4096,R64,M8 at N2; performance is measured separately at N2048"
+  },
+  "runtime_files": {
+    "__init__.py": "07ab73f7baccb49d0db25a19b49087f2acef576cf3915bd90a792e9e8cbd5a9f",
+    "__init__.pyi": "a7c8b9b91d3af734686bc5bc8528148f1b31e9e754db70fb3ec84c00908c56fc",
+    "_sources.py": "187adccbe5c58bb43f71c82fb2a2ff3bacebb1599b87615e5e7afbdfd73c3b1e",
+    "api.py": "0556dc303cdaf79141bd9b01a2a15be7e330f9beff5d042a75c4d5c00c485fff",
+    "info.py": "8d6954c5e2bb038980852e1fe394d1c300a6aec578a5b7bc4cbd2b78c57fc00a",
+    "modules.py": "1ad3a4ce5efc238cfc9b9f73ee2572a0d00152584510ed28f25f838121b6a247",
+    "multiquery.py": "564f635d77396487d184cfd0a6aee05431ab9958bae521fe636d6aa0b1621408",
+    "py.typed": "9c02ccc0a7e28a220a1557df110df356eb7281bbd1af6c2ca3d0d7ab7b4274b8",
+    "_kernels/__init__.py": "d291e2d2e1a8d2284b4f629f4fe712bf49efbcd7c25c101229afd0ce81d673a5",
+    "_kernels/fixed_tail.py": "6bcd486df1fc7c860643765182b50abe2fe3ee95349b7fee65a136ba838c9a83",
+    "_kernels/fixed_tail_sources.py": "fddd621f074f52eb5cdb265d80e7dde96ae68eb14a6a2ae1eae9512dce6d9b37",
+    "_kernels/fla_full_sources.py": "2c03e6bf2e0c7c71e3e0fda647fd781fe8d2785b41e2141e3ace8a8cc07392d2",
+    "_kernels/multiquery.py": "db399bb189d8da21f9410e86a84336ba1698fdd25caedc0baed65d556726f736",
+    "_kernels/multiquery_ops.py": "18bffea7b096a9006bb09c59b4081c523c4861a3bf45209e29c7d01b8e32ff4c"
+  },
+  "source_checks_sha256": "b13c50d722aa74d97b142c56fde667e79441535a0ceac1d13f6d82d486791665",
+  "archive_sha256": "93abd478e921cabeb3914cdd563ca3577358e7681cabaf334324b20adbbd9fd4",
+  "files": {
+    "aggregate_suite.py": "246e02517ad8d70fbf4575f07422f159f7ef267374d12ae528b0ca660718f6e1",
+    "collect_release.py": "ad2f269b61743a03e6ed00e611691d0e1fe8889290ff483de3b319ac9099cbdc",
+    "collection-final213.txt": "b52347ce0c5d03ffc8b22bd6f5892cd3b2a6030b996e48e4c0ed0d22e5409d85",
+    "cpu-final213.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "cpu-final213.log": "603408852c46fb98066aa05ae7eb52cf3a7ba02467fb77bf5c5ba58f7790811f",
+    "cpu-final213.xml": "d00d31d1a99985c6ebf15cc3fc84fe98376a20d35528d458304e7cae17c05582",
+    "cpu210.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "cpu210.log": "ce2785bed95901ff8fc6159fb7956da28a56936184e670a3dc89463054da1252",
+    "cpu210.xml": "23c9c5bc5b1975ea37e0113fd62204ab4e9ca132d2196523756fc378dce56df5",
+    "environment29.txt": "28452a52d74760311c434eca234b822f617b1077b4cfb46f3439b9c313d3e5d0",
+    "full-final213.log": "a48816b4ef33550ee0afa11f3b7c9de7d594249fbd7fb9a61e7d3537ecababda",
+    "full-suite213.json": "fce3186bbf800baf5e12f7dd72aa59bb8e6eefe255e6411dd2c6a518ad1be19b",
+    "installed-sdist-smoke.err": "5e7e142221a6048c22657b05b4d72e713ca84f0b494b4eb90ea125f7468b2a29",
+    "installed-sdist-smoke.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "installed-sdist-smoke.json": "72a7619ca49c51d1d80030f74e1b8a392f61b5f6e23b097269bbc6ede892612d",
+    "installed-sdist-training213.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "installed-sdist-training213.json": "7f00df687d9998f976e16dca10cf0e5dc33df86b084de573c637fd989df5c383",
+    "installed-sdist-training213.log": "3723bfd4e23f2c594e0b30a528031b5531580e22c268a0390f4ec81d10b9bedf",
+    "installed-wheel-smoke.err": "5e7e142221a6048c22657b05b4d72e713ca84f0b494b4eb90ea125f7468b2a29",
+    "installed-wheel-smoke.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "installed-wheel-smoke.json": "f446ccf3f4bb5c310d7bc2f3b73535f4f1d7f86e91552f8651b3941fd0f7d0d9",
+    "installed-wheel-training213.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "installed-wheel-training213.json": "b88cb806a4a5e8844f795269982fe047806151ebfbde01b4580d91effdc1fc62",
+    "installed-wheel-training213.log": "729514a76eca1464f323c769a18c888139d769e57d3e71220c502eaf093d5cff",
+    "installed210.err": "7c2b4bb941ffbca99302949af73b40011e2e7e9b2bc9a0dcef0c6ee4abd282e2",
+    "installed210.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "installed210.json": "502efcb4724cb07a291e449493f0eeb4ad35bb111851b797f3de148a5f0ddfcd",
+    "installed29.err": "c3e0bd4c33fbacc423b507d02cd6b17db3631fce815e14ed4375954b67b9eeab",
+    "installed_smoke.py": "b02b81a649768da5c0f88effda38594d6a1728dfc456a5928fd01f3558429b3b",
+    "legacy-baseline213.json": "b3b77e3190c064323b4af2a4deb4e7230545de0659703da3cf25847501b67309",
+    "legacy-candidate213.json": "d172a31a55426215e4249f87bf9f20449d9962e85a2d3c6c0f2c383d816f209e",
+    "memcheck-213.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "memcheck-213.log": "21c8ea8eb500b6e47661a30129ddafdf011931c79f13cf986b2efc8df3b34912",
+    "native210.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "native210.log": "2807686e123297a65e3edca2d8b24b61074eee6c27d75e861329d47964762edf",
+    "native210.xml": "48c04c8544bb17f80f1761fb738f1cec4c95cd55f50087152e9b15ce8db94432",
+    "native29.xml": "4cd9ec8f1ece97981309bbe69412c87566279e609514b86e7a297d964f9702fa",
+    "oracle213.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "oracle213.log": "4d030804c488385c2380dd89c07b736e455754b3bc1d885da111880970e83b8c",
+    "pending213.xml": "57063898e9af7f679bba932218a15c6fb7602e2344f5f6a461aeeca94c1f8dd6",
+    "racecheck-213.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "racecheck-213.log": "e6c9433c967ae98059c76d8072ded391e46b7b0a6d20ac7c4a6fbb310de67005",
+    "readme213.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "readme213.log": "cfe461454b7249d9b490c0980e48803419079f4ef6368bc6b6d2f9a2422688e1",
+    "sanitizer38.json": "87488a40f345afc9eb076679e5dc9cf9d87bcecd89f653332ef3f3a15fec69a3",
+    "source-final213.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "source-final213.log": "eb921e3b8dbda6d5b6df03f6f5f064a6a89718a871c6ebe718d9f396db97fc3a",
+    "source-final213.xml": "e4c07895d62772a7df53185c2c4aa6d1be2fbb5f4c457342f7614dd6ed9466bd",
+    "source-sum213.xml": "b96c2f8ab35aee53acb80864f0324f957123ca8a1d183487339aa21157806e0b",
+    "source/tests/test_oracle_precision.py": "708eb97732d30e15d36c5d250209f62bf3d09e7c483fe3dd646fe66cde37dabc",
+    "source/validation/oracle.py": "4547a183a2493aa518a0941b805feca8a9d0375de12f5e2f40a07bd96eb760ba",
+    "source/validation/protocol.json": "ea9c4883d7a49e6a2015f87be536458aac2ad93a0d55a51307fd02bf8bb88a5e",
+    "source/validation/source_checks.py": "b13c50d722aa74d97b142c56fde667e79441535a0ceac1d13f6d82d486791665",
+    "wide-full-probe.json": "b540e9f736df0a661605402d4c990c74e9aed05564f2c4b684d806fa7289c401",
+    "wide-probe.json": "3200d6c577591614692862fc5f52492c3685e7c072679c7fa70e36a11d68cdc4",
+    "wide213.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "wide213.json": "669b3507a09a798d57d179414cd9279173684eb23ac9ad7ee53a5b4ec764dc99",
+    "wide213.log": "1105e8b0e5a6b036cd4e4aa9ba6c0e438f1fc08611c772653b3753891c3104d3",
+    "wide_full_probe.py": "f7b17510c7aba41cf6b076f63260300286e6cf3068d539554eaf6132fb185630",
+    "wide_probe.py": "58a1b19710b662b5f606b4f1e3279a49f247423b40e49d9197737a8c3ea791c9"
+  },
+  "limitations": [
+    "Multi-query qualification is H100 only; historical B200 single-query evidence is preserved.",
+    "Small packed or selected workloads can be slower than compiled PyTorch.",
+    "The README plot retains its original 40-round PyTorch 2.10 fixture measurements.",
+    "Package-runtime qualification used built wheel and sdist; final metadata build checksums and clean-install checks are in the separate release receipt."
+  ],
+  "resolved_issues": [
+    "Triton 3.5 on PyTorch 2.9 fails selected-query backward compilation; minimum dependency raised to 2.10.",
+    "FP32 reference combines value and routing adjoints before one BF16 input cast.",
+    "Compiled source validation checks each read against the independent oracle, then checks FP32 accumulation of validated BF16 contributions; eager and complete-training checks remain unchanged.",
+    "Original single-query kernels and .05/.05 tolerances are unchanged."
+  ]
+}

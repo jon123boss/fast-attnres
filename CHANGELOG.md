@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.0 — 2026-10-09
+
+- Add opt-in dense `attnres_multi` and token-selected `attnres_selected` reads,
+  with first-order autograd, compiled execution and CUDA Graph support.
+- Preserve the original single-query implementation. Add H100 qualification,
+  usage examples and a complete-step one-query/two-query comparison.
+- Require PyTorch 2.10 or newer; Triton 3.5 bundled with PyTorch 2.9 fails
+  compilation of selected-query backward. The pinned CUDA extra uses 2.13/3.7.1.
+- Small packed/selected workloads may be slower; timings are shape-specific.
+
+
 User-visible changes to `fast-attnres`. Performance results remain tied to
 their raw artifacts, source commits, and measurement conditions.
 

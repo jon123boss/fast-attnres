@@ -1,0 +1,12 @@
+[
+  {"mode": "dense", "S": 49, "N": 257, "D": 1024, "R": 1024, "M": 8, "container": "packed"},
+  {"mode": "dense", "S": 73, "N": 257, "D": 2048, "R": 2048, "M": 4, "container": "list"},
+  {"mode": "dense", "S": 129, "N": 513, "D": 4096, "R": 4096, "M": 8, "container": "packed"},
+  {"mode": "dense", "S": 129, "N": 513, "D": 4096, "R": 4096, "M": 16, "container": "list"},
+  {"mode": "dense", "S": 37, "N": 17, "D": 768, "R": 192, "M": 3, "container": "packed"},
+  {"mode": "dense", "S": 25, "N": 17, "D": 1024, "R": 256, "M": 4, "container": "list"},
+  {"mode": "selected", "S": 49, "N": 513, "D": 4096, "R": 4096, "M": 16, "E": 32, "container": "packed", "uneven_ids": true, "output_layout": "token_major"},
+  {"mode": "selected", "S": 129, "N": 257, "D": 2048, "R": 2048, "M": 2, "E": 32, "container": "list", "uneven_ids": true, "output_layout": "token_major"},
+  {"mode": "selected", "S": 5, "N": 7, "D": 37, "R": 7, "M": 16, "E": 8, "container": "tuple", "strided": true, "repeated_sources": true, "uneven_ids": true, "output_layout": "token_major"},
+  {"mode": "dense", "S": 1, "N": 3, "D": 37, "R": 37, "M": 16, "container": "list", "strided": true, "output_layout": "token_major"}
+]

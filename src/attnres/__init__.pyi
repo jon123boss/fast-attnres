@@ -14,4 +14,26 @@ def attnres(
 ) -> Tensor: ...
 
 
-__all__ = ["LearnedQuery", "__version__", "attnres"]
+def attnres_multi(
+    values: Tensor | list[Tensor] | tuple[Tensor, ...],
+    queries: Tensor | list[Tensor] | tuple[Tensor, ...],
+    *,
+    eps: float = ...,
+    scale: float = ...,
+    output_layout: str = ...,
+    strategy: str = ...,
+) -> Tensor: ...
+
+
+def attnres_selected(
+    values: Tensor | list[Tensor] | tuple[Tensor, ...],
+    query_bank: Tensor,
+    selected_ids: Tensor,
+    *,
+    eps: float = ...,
+    scale: float = ...,
+    strategy: str = ...,
+) -> Tensor: ...
+
+
+__all__ = ["LearnedQuery", "__version__", "attnres", "attnres_multi", "attnres_selected"]

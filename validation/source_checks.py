@@ -8,6 +8,36 @@ from .gpu_checks import _compare, PROTOCOL
 from .oracle import oracle
 
 
+def _consumer_gradients(outputs, args, weights, *, fused_accumulation=False,
+                        reference_outputs=None):
+    """Match eager BF16 additions or Inductor's fused FP32 leaf accumulation."""
+    losses = [(o.float() * w.float()).sum() for o, w in zip(outputs, weights)]
+    if not fused_accumulation:
+        return torch.autograd.grad(sum(losses), args)
+    # Each operator returns BF16 gradients. Inductor combines those consumer
+    # contributions in FP32 before storing a BF16 leaf gradient. Repeating eager
+    # BF16 additions is a different rounding tree, especially under cancellation.
+    contributions = [torch.autograd.grad(loss, args, allow_unused=True,
+                                         retain_graph=i < len(losses) - 1)
+                     for i, loss in enumerate(losses)]
+    if reference_outputs is not None:
+        # Check every read against the independent equations before checking
+        # consumer accumulation. Small permitted per-read BF16 rounding errors
+        # can dominate a near-zero sum after cancellation; an aggregate-only
+        # comparison both confuses those boundaries and can hide cancelling bugs.
+        reference_losses = [(o.float() * w.float()).sum()
+                            for o, w in zip(reference_outputs, weights)]
+        for i, loss in enumerate(reference_losses):
+            expected = torch.autograd.grad(loss, args, allow_unused=True,
+                                           retain_graph=i < len(reference_losses) - 1)
+            for actual, reference in zip(contributions[i], expected):
+                assert (actual is None) == (reference is None)
+                if actual is not None:
+                    _compare(actual, reference, actual.dtype)
+    return tuple(sum(g[i].float() for g in contributions if g[i] is not None).to(a.dtype)
+                 for i, a in enumerate(args))
+
+
 class _NoSourceStack(TorchDispatchMode):
     """Reject materializing an activation source stack in forward or backward."""
 
@@ -94,9 +124,15 @@ def source_case(shape, mode, dtype, *, graph=False, shared=False, device="cuda")
         loss = sum((o.float() * w.float()).sum() for o, w in zip(outputs, weights))
         return tuple(outputs), loss
 
-    def compare(outputs, gradients, args, weights, *, packed=False):
-        expected, loss = forward(args, weights, True, packed=packed)
-        expected_grads = torch.autograd.grad(loss, args)
+    def compare(outputs, gradients, args, weights, *, packed=False, compiled=False):
+        expected, _ = forward(args, weights, True, packed=packed)
+        if compiled:
+            independent, _ = forward(args, weights, packed=packed)
+            expected_grads = _consumer_gradients(
+                independent, args, weights, fused_accumulation=True,
+                reference_outputs=expected)
+        else:
+            expected_grads = _consumer_gradients(expected, args, weights)
         return {"outputs": [_compare(a, e, dtype) for a, e in zip(outputs, expected)],
                 "grads": [_compare(a, e, dtype) for a, e in zip(gradients, expected_grads)]}
 
@@ -126,7 +162,7 @@ def source_case(shape, mode, dtype, *, graph=False, shared=False, device="cuda")
     with no_stack():
         outputs, loss = compiled(params, upstream)
         gradients = torch.autograd.grad(loss, params)
-    result["compiled"] = compare(outputs, gradients, params, upstream)
+    result["compiled"] = compare(outputs, gradients, params, upstream, compiled=True)
     before = dict(torch._dynamo.utils.counters["stats"])
     with torch.no_grad():
         for x, value in zip(params, replay):
@@ -135,7 +171,8 @@ def source_case(shape, mode, dtype, *, graph=False, shared=False, device="cuda")
     with no_stack():
         outputs, loss = compiled(params, upstream)
         gradients = torch.autograd.grad(loss, params)
-    result["compiled_changed_input"] = compare(outputs, gradients, params, upstream)
+    result["compiled_changed_input"] = compare(
+        outputs, gradients, params, upstream, compiled=True)
     assert dict(torch._dynamo.utils.counters["stats"]) == before
 
     stream = torch.cuda.Stream()
@@ -161,5 +198,6 @@ def source_case(shape, mode, dtype, *, graph=False, shared=False, device="cuda")
             weights.copy_(replay_upstream * ((index + 1) / 8))
         capture.replay()
         torch.cuda.synchronize()
-        result["graph_changed_input"].append(compare(outputs, gradients, static, weights))
+        result["graph_changed_input"].append(
+            compare(outputs, gradients, static, weights, compiled=True))
     return result

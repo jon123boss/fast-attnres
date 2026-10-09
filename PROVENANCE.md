@@ -1,10 +1,32 @@
 # Provenance
 
-Version 2.0.1 contains the CUDA BF16 operator merged in PR #1. Measurements
-apply to the exact source bytes recorded in each report. The release auditor
-compares every runtime source file with the final measured snapshot, allowing
-only the `__version__` literal to change from 1.0.0 to 2.0.1. Historical source
-manifests are preserved; a release version is not a new GPU measurement.
+Version 2.1.0 adds opt-in multi-query reads to the unchanged single-query
+implementation from 2.0.1. The release auditor checks every runtime file against
+[the measured multi-query snapshot](results/multiquery_h100/manifest.json), allowing
+only the `__version__` literal to change. It independently verifies that historical
+single-query runtime files remain unchanged, except the root exports and version.
+The current independent oracle combines value and routing adjoints in FP32 before
+one BF16 cast. The previous reference, retained at
+`validation/historical_oracle_2_0_1.py`, separately rounded both contributions;
+its historical measurements are not reinterpreted by this correction.
+Compiled source-list validation checks each read against that oracle, then
+checks FP32 accumulation of the validated BF16 gradient contributions. This
+separates per-read accuracy from cancellation and compiler rounding in the sum;
+the independent complete-training-state checks retain their original tolerances.
+
+The [release qualification](results/multiquery_h100/release-qualification.json)
+records the H100 PyTorch 2.13 / Triton 3.7.1 checks, installed-package execution,
+sanitizers and PyTorch 2.10 minimum-version checks. Its source-bound archive also
+retains the failed 2.9 compiler diagnostic and the corrected evaluator failures.
+
+The old contract is retained at `validation/frozen-2.0.1.json`; the active frozen
+manifest identifies this release and does not recertify historical measurements.
+
+The new [H100 results](results/multiquery_h100/query_count_steps.json) measure a
+four-layer synthetic QK/V fixture on PyTorch 2.10.0 / Triton 3.6.0. They do not
+establish MoE training quality or performance on every shape or GPU. The original
+single-query H100/B200 results and their normalization-rounding disclosures remain
+attached to their measured snapshots.
 
 ## Source identity
 

@@ -95,9 +95,9 @@ jobs:
       matrix:
         include:
           - python-version: "3.10"
-            torch-version: "2.9.0"
+            torch-version: "2.10.0"
           - python-version: "3.11"
-            torch-version: "2.9.0"
+            torch-version: "2.10.0"
           - python-version: "3.11"
             torch-version: "2.13.0"
     steps:
@@ -158,7 +158,7 @@ jobs:
       - name: Install evidence dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.0
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.10.0
           # The checked-in historical PNG/SVG were generated with 3.8.0;
           # pin its glyph metrics for the byte-for-byte regeneration check.
           python -m pip install "pytest>=7" "numpy>=1.24,<3" "matplotlib==3.8.0"
@@ -195,7 +195,7 @@ jobs:
       - name: Install packaging dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.0
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.10.0
           python -m pip install "setuptools>=68" wheel "build>=1" "twine>=5"
       - name: Build wheel and source distribution
         env:
@@ -245,8 +245,8 @@ jobs:
           install_dir = Path(os.environ["ATTNRES_INSTALL_DIR"]).resolve()
           package_file = Path(attnres.__file__).resolve()
           assert install_dir in package_file.parents, package_file
-          assert importlib.metadata.version("fast-attnres") == "2.0.1"
-          required_exports = {"attnres", "LearnedQuery", "__version__"}
+          assert importlib.metadata.version("fast-attnres") == "2.1.0"
+          required_exports = {"attnres", "attnres_multi", "attnres_selected", "LearnedQuery", "__version__"}
           assert required_exports <= set(attnres.__all__)
           values = torch.randn(2, 1, 4, dtype=torch.bfloat16)
           query = torch.randn(4, dtype=torch.bfloat16)
@@ -282,7 +282,11 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        gpu: ["H100!", "B200"]
+        include:
+          - gpu: "H100!"
+            cuda-index: cu126
+          - gpu: "B200"
+            cuda-index: cu130
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -294,7 +298,7 @@ jobs:
       - name: Install supported CUDA pair
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --index-url https://download.pytorch.org/whl/cu130 "torch==2.13.0"
+          python -m pip install --index-url "https://download.pytorch.org/whl/${{ matrix.cuda-index }}" "torch==2.13.0"
           python -m pip install "triton==3.7.1" "setuptools>=68" wheel "pytest>=7" "numpy>=1.24,<3"
           python -m pip install --no-deps --no-build-isolation -e .
       - name: Verify device and runtime identity

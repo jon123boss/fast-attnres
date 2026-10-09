@@ -1,0 +1,394 @@
+{
+  "status": "numerical_training_and_targeted_sanitizer_checks_passed",
+  "raw_report_sha256": "3fe07074a0afba1d41b1dea026dbe7dca89a92ebd3e02e4f21310525066cf6aa",
+  "runner_sha256": "008f0acdd0fbcf4ab7e622833c298ee2ba8d28d83a2820f933bc3d2db5695092",
+  "environment": {
+    "python": "3.11.14 (main, Dec 17 2025, 21:07:37) [Clang 21.1.4 ]",
+    "torch": "2.10.0+cu126",
+    "triton": "3.6.0",
+    "torch_cuda": "12.6",
+    "gpu": {
+      "capability": [
+        9,
+        0
+      ],
+      "index": 0,
+      "multiprocessors": 132,
+      "name": "NVIDIA H100 80GB HBM3",
+      "total_memory_bytes": 84942848000
+    },
+    "starting_sha": "658dc1bd5e1d3ad6db0da1d415b9871aaf2374f6",
+    "source_sha256": {
+      "benchmarks/multiquery.py": "841f54a07ff2d2e68c02843c39ce2643e7e9b1f0feb2562a0e592bbea65eb502",
+      "scripts/qualify_multiquery.py": "11ec8f74bcabbfaa54e50bb309a23b60fc919734ebc7c40514ea6f7c871eb118",
+      "src/attnres/.___init__.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/.__sources.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/._api.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/._info.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/._modules.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/._multiquery.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/__init__.py": "d97d2108dd2043b0007751b05e093c526272ded6c1230a537ab4e3705a88c9db",
+      "src/attnres/_kernels/.___init__.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/_kernels/._fixed_tail.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/_kernels/._fixed_tail_sources.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/_kernels/._fla_full_sources.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/_kernels/._multiquery.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/_kernels/._multiquery_ops.py": "355aab288b48850e3d3e812b958b1c17d84fc758853918c87ce291961804dbb5",
+      "src/attnres/_kernels/__init__.py": "d291e2d2e1a8d2284b4f629f4fe712bf49efbcd7c25c101229afd0ce81d673a5",
+      "src/attnres/_kernels/fixed_tail.py": "6bcd486df1fc7c860643765182b50abe2fe3ee95349b7fee65a136ba838c9a83",
+      "src/attnres/_kernels/fixed_tail_sources.py": "fddd621f074f52eb5cdb265d80e7dde96ae68eb14a6a2ae1eae9512dce6d9b37",
+      "src/attnres/_kernels/fla_full_sources.py": "2c03e6bf2e0c7c71e3e0fda647fd781fe8d2785b41e2141e3ace8a8cc07392d2",
+      "src/attnres/_kernels/multiquery.py": "db399bb189d8da21f9410e86a84336ba1698fdd25caedc0baed65d556726f736",
+      "src/attnres/_kernels/multiquery_ops.py": "18bffea7b096a9006bb09c59b4081c523c4861a3bf45209e29c7d01b8e32ff4c",
+      "src/attnres/_sources.py": "187adccbe5c58bb43f71c82fb2a2ff3bacebb1599b87615e5e7afbdfd73c3b1e",
+      "src/attnres/api.py": "0556dc303cdaf79141bd9b01a2a15be7e330f9beff5d042a75c4d5c00c485fff",
+      "src/attnres/info.py": "8d6954c5e2bb038980852e1fe394d1c300a6aec578a5b7bc4cbd2b78c57fc00a",
+      "src/attnres/modules.py": "1ad3a4ce5efc238cfc9b9f73ee2572a0d00152584510ed28f25f838121b6a247",
+      "src/attnres/multiquery.py": "564f635d77396487d184cfd0a6aee05431ab9958bae521fe636d6aa0b1621408",
+      "validation/multiquery_oracle.py": "cc685a7eaf712cd97c8860619221db74e4068f3a8d8cb49cd5463ea0384a95e4"
+    }
+  },
+  "fixture": {
+    "batch": 8,
+    "cuda_graph_replay": false,
+    "data": "synthetic",
+    "heads": 8,
+    "initialization": "zero queries; identical non-query weights",
+    "layers": 4,
+    "one_query": "one read shared by Q/K and V",
+    "optimizer": "AdamW fused, FP32 parameters, lr=1e-4",
+    "rank": 64,
+    "rounds": 40,
+    "sequence": 128,
+    "timed": "zero_grad, forward, loss, backward, optimizer.step",
+    "two_queries": "separate learned Q/K and V reads",
+    "vocab": 1024,
+    "warmup": 8,
+    "width": 512
+  },
+  "scope": "small compiled QK/V integration fixture; query counts change routing capacity; no quality claim",
+  "timing": "CUDA events, randomized paired arm order; no CUDA Graph replay",
+  "statistic": "median of 40 complete-step measurements; one initialization",
+  "median_ms": {
+    "one_query": 4.431839942932129,
+    "two_independent": 5.601696014404297,
+    "two_fused": 4.808176040649414
+  },
+  "samples_ms": [
+    {
+      "one_query": 4.441823959350586,
+      "two_fused": 4.865087985992432,
+      "two_independent": 5.597248077392578
+    },
+    {
+      "one_query": 4.484928131103516,
+      "two_fused": 4.711391925811768,
+      "two_independent": 5.629695892333984
+    },
+    {
+      "one_query": 4.4376959800720215,
+      "two_fused": 4.836095809936523,
+      "two_independent": 5.5938239097595215
+    },
+    {
+      "one_query": 4.440576076507568,
+      "two_fused": 4.810400009155273,
+      "two_independent": 5.534656047821045
+    },
+    {
+      "one_query": 4.430208206176758,
+      "two_fused": 4.8882880210876465,
+      "two_independent": 5.612127780914307
+    },
+    {
+      "one_query": 4.338912010192871,
+      "two_fused": 4.754655838012695,
+      "two_independent": 5.623199939727783
+    },
+    {
+      "one_query": 4.43503999710083,
+      "two_fused": 4.767263889312744,
+      "two_independent": 5.6617279052734375
+    },
+    {
+      "one_query": 4.431839942932129,
+      "two_fused": 4.823872089385986,
+      "two_independent": 5.66483211517334
+    },
+    {
+      "one_query": 4.442016124725342,
+      "two_fused": 4.790976047515869,
+      "two_independent": 5.623040199279785
+    },
+    {
+      "one_query": 4.4552321434021,
+      "two_fused": 4.821983814239502,
+      "two_independent": 5.563104152679443
+    },
+    {
+      "one_query": 4.431839942932129,
+      "two_fused": 4.83296012878418,
+      "two_independent": 5.570847988128662
+    },
+    {
+      "one_query": 4.471680164337158,
+      "two_fused": 4.689824104309082,
+      "two_independent": 5.569664001464844
+    },
+    {
+      "one_query": 4.353919982910156,
+      "two_fused": 4.792352199554443,
+      "two_independent": 5.621984004974365
+    },
+    {
+      "one_query": 4.463007926940918,
+      "two_fused": 4.807072162628174,
+      "two_independent": 5.6150078773498535
+    },
+    {
+      "one_query": 4.339168071746826,
+      "two_fused": 4.900608062744141,
+      "two_independent": 5.504735946655273
+    },
+    {
+      "one_query": 4.4620161056518555,
+      "two_fused": 4.797183990478516,
+      "two_independent": 5.559648036956787
+    },
+    {
+      "one_query": 4.43071985244751,
+      "two_fused": 4.71504020690918,
+      "two_independent": 5.601151943206787
+    },
+    {
+      "one_query": 4.453824043273926,
+      "two_fused": 4.7500481605529785,
+      "two_independent": 5.617440223693848
+    },
+    {
+      "one_query": 4.389984130859375,
+      "two_fused": 4.8015360832214355,
+      "two_independent": 5.593120098114014
+    },
+    {
+      "one_query": 4.425600051879883,
+      "two_fused": 4.856544017791748,
+      "two_independent": 5.575488090515137
+    },
+    {
+      "one_query": 4.435296058654785,
+      "two_fused": 4.765727996826172,
+      "two_independent": 5.632768154144287
+    },
+    {
+      "one_query": 4.4252800941467285,
+      "two_fused": 4.7936320304870605,
+      "two_independent": 5.644927978515625
+    },
+    {
+      "one_query": 4.395648002624512,
+      "two_fused": 4.829472064971924,
+      "two_independent": 5.50105619430542
+    },
+    {
+      "one_query": 4.428832054138184,
+      "two_fused": 4.664447784423828,
+      "two_independent": 5.6393280029296875
+    },
+    {
+      "one_query": 4.452159881591797,
+      "two_fused": 4.836063861846924,
+      "two_independent": 5.602240085601807
+    },
+    {
+      "one_query": 4.3849921226501465,
+      "two_fused": 4.833727836608887,
+      "two_independent": 5.5382080078125
+    },
+    {
+      "one_query": 4.436448097229004,
+      "two_fused": 4.740640163421631,
+      "two_independent": 5.652544021606445
+    },
+    {
+      "one_query": 4.376031875610352,
+      "two_fused": 4.80025577545166,
+      "two_independent": 5.481919765472412
+    },
+    {
+      "one_query": 4.462592124938965,
+      "two_fused": 4.844992160797119,
+      "two_independent": 5.66761589050293
+    },
+    {
+      "one_query": 4.315711975097656,
+      "two_fused": 4.887104034423828,
+      "two_independent": 5.561855792999268
+    },
+    {
+      "one_query": 4.451456069946289,
+      "two_fused": 4.7269439697265625,
+      "two_independent": 5.650847911834717
+    },
+    {
+      "one_query": 4.415584087371826,
+      "two_fused": 4.868447780609131,
+      "two_independent": 5.532224178314209
+    },
+    {
+      "one_query": 4.414400100708008,
+      "two_fused": 4.684576034545898,
+      "two_independent": 5.6075520515441895
+    },
+    {
+      "one_query": 4.414207935333252,
+      "two_fused": 4.810495853424072,
+      "two_independent": 5.663680076599121
+    },
+    {
+      "one_query": 4.424863815307617,
+      "two_fused": 4.818848133087158,
+      "two_independent": 5.5952959060668945
+    },
+    {
+      "one_query": 4.435935974121094,
+      "two_fused": 4.822751998901367,
+      "two_independent": 5.592576026916504
+    },
+    {
+      "one_query": 4.374783992767334,
+      "two_fused": 4.817599773406982,
+      "two_independent": 5.560192108154297
+    },
+    {
+      "one_query": 4.4642558097839355,
+      "two_fused": 4.78988790512085,
+      "two_independent": 5.636703968048096
+    },
+    {
+      "one_query": 4.356863975524902,
+      "two_fused": 4.809279918670654,
+      "two_independent": 5.547071933746338
+    },
+    {
+      "one_query": 4.467840194702148,
+      "two_fused": 4.686944007873535,
+      "two_independent": 5.616511821746826
+    }
+  ],
+  "median_paired_fused_over_two_independent": 0.8572916101085014,
+  "bootstrap_95pct_fused_over_two_independent": [
+    0.8497675117005505,
+    0.8654934299489263
+  ],
+  "matched_two_query_update_checks": [
+    {
+      "gradient_relative_l2": {
+        "blocks.0.down.weight": 0.002039640909060836,
+        "blocks.0.out.weight": 0.0024942057207226753,
+        "blocks.0.qk.weight": 0.006971812341362238,
+        "blocks.0.queries": null,
+        "blocks.0.up.weight": 0.0022306654136627913,
+        "blocks.0.v.weight": 0.0033459565602242947,
+        "blocks.1.down.weight": 0.0018188683316111565,
+        "blocks.1.out.weight": 0.002195057924836874,
+        "blocks.1.qk.weight": 0.005821638274937868,
+        "blocks.1.queries": 0.005084325559437275,
+        "blocks.1.up.weight": 0.001975984312593937,
+        "blocks.1.v.weight": 0.0028347757179290056,
+        "blocks.2.down.weight": 0.0014531398192048073,
+        "blocks.2.out.weight": 0.0019033774733543396,
+        "blocks.2.qk.weight": 0.004796163644641638,
+        "blocks.2.queries": 0.0032016567420214415,
+        "blocks.2.up.weight": 0.0016766906483098865,
+        "blocks.2.v.weight": 0.0024706318508833647,
+        "blocks.3.down.weight": 0.0,
+        "blocks.3.out.weight": 0.0,
+        "blocks.3.qk.weight": 0.0,
+        "blocks.3.queries": 0.0,
+        "blocks.3.up.weight": 0.0,
+        "blocks.3.v.weight": 0.0,
+        "embed.weight": 0.003600680036470294,
+        "head.weight": 0.0
+      },
+      "losses": {
+        "one_query": 7.120128631591797,
+        "two_fused": 7.120128631591797,
+        "two_independent": 7.120128631591797
+      },
+      "update": 1
+    },
+    {
+      "gradient_relative_l2": {
+        "blocks.0.down.weight": 0.008448639884591103,
+        "blocks.0.out.weight": 0.00854048877954483,
+        "blocks.0.qk.weight": 0.011767628602683544,
+        "blocks.0.queries": null,
+        "blocks.0.up.weight": 0.008508831262588501,
+        "blocks.0.v.weight": 0.00875947717577219,
+        "blocks.1.down.weight": 0.008507106453180313,
+        "blocks.1.out.weight": 0.008882241323590279,
+        "blocks.1.qk.weight": 0.01217675767838955,
+        "blocks.1.queries": 0.009901346638798714,
+        "blocks.1.up.weight": 0.00870297197252512,
+        "blocks.1.v.weight": 0.009027804248034954,
+        "blocks.2.down.weight": 0.008274869062006474,
+        "blocks.2.out.weight": 0.008587128482758999,
+        "blocks.2.qk.weight": 0.01116746012121439,
+        "blocks.2.queries": 0.007609453983604908,
+        "blocks.2.up.weight": 0.008357319049537182,
+        "blocks.2.v.weight": 0.008860648609697819,
+        "blocks.3.down.weight": 0.006340495310723782,
+        "blocks.3.out.weight": 0.007345848251134157,
+        "blocks.3.qk.weight": 0.009543471969664097,
+        "blocks.3.queries": 0.008480510674417019,
+        "blocks.3.up.weight": 0.006902792491018772,
+        "blocks.3.v.weight": 0.007842705585062504,
+        "embed.weight": 0.009001117199659348,
+        "head.weight": 0.006322566885501146
+      },
+      "losses": {
+        "one_query": 6.747108459472656,
+        "two_fused": 6.747003555297852,
+        "two_independent": 6.747119426727295
+      },
+      "update": 2
+    },
+    {
+      "gradient_relative_l2": {
+        "blocks.0.down.weight": 0.009917354211211205,
+        "blocks.0.out.weight": 0.009867168962955475,
+        "blocks.0.qk.weight": 0.01272930484265089,
+        "blocks.0.queries": null,
+        "blocks.0.up.weight": 0.010093750432133675,
+        "blocks.0.v.weight": 0.010047356598079205,
+        "blocks.1.down.weight": 0.00978381559252739,
+        "blocks.1.out.weight": 0.010292435064911842,
+        "blocks.1.qk.weight": 0.013248007744550705,
+        "blocks.1.queries": 0.015369918197393417,
+        "blocks.1.up.weight": 0.010054664686322212,
+        "blocks.1.v.weight": 0.010366039350628853,
+        "blocks.2.down.weight": 0.009881170466542244,
+        "blocks.2.out.weight": 0.009942336939275265,
+        "blocks.2.qk.weight": 0.01201456319540739,
+        "blocks.2.queries": 0.010011951439082623,
+        "blocks.2.up.weight": 0.010063362307846546,
+        "blocks.2.v.weight": 0.009901865385472775,
+        "blocks.3.down.weight": 0.006958954501897097,
+        "blocks.3.out.weight": 0.008454571478068829,
+        "blocks.3.qk.weight": 0.009777097031474113,
+        "blocks.3.queries": 0.011231963522732258,
+        "blocks.3.up.weight": 0.007776204962283373,
+        "blocks.3.v.weight": 0.008947541937232018,
+        "embed.weight": 0.010093233548104763,
+        "head.weight": 0.006575781852006912
+      },
+      "losses": {
+        "one_query": 6.50745153427124,
+        "two_fused": 6.5074992179870605,
+        "two_independent": 6.507327556610107
+      },
+      "update": 3
+    }
+  ]
+}

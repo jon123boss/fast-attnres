@@ -971,6 +971,12 @@ def build_release(
                 "docs/benchmark_results.md", "scripts/verify_final_release.py",
             )
         extra_files = [(root / relative, relative) for relative in evidence_support_files]
+        if final:
+            extra_files.extend(
+                (path, path.relative_to(root).as_posix())
+                for path in sorted((root / "results/multiquery_h100").rglob("*"))
+                if path.is_file()
+            )
         if final and verify_evidence:
             audit_path = staging / "release-audit.json"
             audit_path.write_text(json.dumps(final_audit, indent=2) + "\n")

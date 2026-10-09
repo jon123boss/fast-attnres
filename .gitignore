@@ -15,3 +15,5 @@ results/*
 !results/final_sweep/
 !results/final_sweep/**
 .DS_Store
+!results/multiquery_h100/
+!results/multiquery_h100/**

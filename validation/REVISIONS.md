@@ -1,5 +1,22 @@
 # Evaluator revisions
 
+2026-10-09: Correct the independent single-query oracle to derive sliced keys
+from the already promoted FP32 values. Value and routing adjoints now combine
+before one BF16 cast, matching the public internal-accumulation contract. The
+old reference separately cast both contributions, causing strict Block-gradient
+failures in both published 2.0.1 and the additive candidate. Identical-input H100
+diagnostics pass with one cast; a CPU FP64 regression confirms the correction.
+Forward equations, inputs, seeds and .05/.05 tolerances remain unchanged. Preserve
+the previous oracle at historical_oracle_2_0_1.py and in all historical snapshots.
+
+
+2026-10-09: Prepare 2.1.0 with separate multi-query H100 evidence and a measured
+runtime snapshot. Preserve the 2.0.1 frozen manifest as frozen-2.0.1.json and all
+historical measurements. Refresh the active manifest for new exports, version,
+README, release audits and tests; this does not change any numeric tolerance or
+retroactively qualify old measurements. GPU package validation follows this freeze.
+
+
 2026-09-06: Retire the earlier campaign launcher, budget/cache workers, training
 orchestration, and standalone diagnostics from active code. Their exact source
 remains in the immutable final78 snapshot. Keep operator/profile/replay checks
@@ -391,3 +408,24 @@ logit discrepancies, including their count and maximum error, while retaining
 strict finite-value, loss, all-gradient and complete-training-state checks.
 The reference and its nominal BF16 tolerances are unchanged. No kernel dispatch,
 shape exception, training input or timing statistic is changed.
+
+2026-10-09: Match compiled consumer accumulation in the source-list evaluator.
+Inductor combines per-read BF16 gradients in FP32, then stores the BF16 leaf.
+The eager reference previously rounded each addition. The wide sliced Block
+fixture exposed cancellation (2.15625 + 31.25 - 33.75 - 0.36328125): compiled
+-0.70703125 matches an FP64 sum rounded once, while eager reverse accumulation
+produces -0.59375. Compare compiled and replayed reads with independently
+computed per-read gradients accumulated in FP32. Eager checks, inputs, seeds,
+rtol=.05 and atol=.05 remain unchanged. A CPU regression tests this boundary.
+
+The full-rank wide case additionally exposed cancellation of individually rounded
+query gradients. Its aggregate-only comparison failed in one run and passed in
+the isolated repeat; autotuned reduction ordering can differ between runs.
+Compiled source-list validation now checks each independent read's gradients
+against the independent oracle at the unchanged .05/.05 tolerances, then checks
+compiled consumer accumulation against those validated BF16 contributions summed
+in FP32. Outputs still compare directly with the oracle. This distinguishes
+operator accuracy from accumulation correctness; it does not assert a pointwise
+error bound for arbitrarily cancelling sums. A negative CPU test ensures opposite
+per-read errors cannot hide behind a correct aggregate. Complete training-state
+comparisons remain independent, unchanged end-to-end gates.

@@ -19,7 +19,7 @@ def test_distribution_name_and_import_surface_are_distinct():
     project = _project_metadata()
 
     assert project["name"] == "fast-attnres"
-    assert project["dependencies"] == ["torch>=2.9"]
+    assert project["dependencies"] == ["torch>=2.10"]
     assert project["scripts"] == {"fast-attnres-info": "attnres.info:main"}
     assert (ROOT / "src" / "attnres" / "__init__.py").is_file()
 
@@ -36,7 +36,9 @@ def test_typing_stub_explicitly_exports_the_root_api():
         if isinstance(node, ast.Assign)
         and any(isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets)
     )
-    assert set(exports) == {"attnres", "LearnedQuery", "__version__"}
+    assert set(exports) == {
+        "attnres", "attnres_multi", "attnres_selected", "LearnedQuery", "__version__"
+    }
 
 
 def test_cuda_extra_pins_the_supported_pytorch_triton_stack():

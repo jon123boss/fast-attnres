@@ -74,10 +74,91 @@ def extract_evidence(root, destination):
     return destination / "evidence"
 
 
+def verify_candidate_runtime(root, historical):
+    """Bind additive multi-query code to its own measured snapshot."""
+    root, historical = Path(root), Path(historical)
+    evidence = root / "results/multiquery_h100"
+    manifest = json.loads((evidence / "manifest.json").read_text())
+    require(manifest["schema"] == "attnres.multiquery_release.v1", "invalid multi-query schema")
+    for name, digest in manifest["artifacts"].items():
+        require(Path(name).name == name, "unsafe multi-query artifact path")
+        require(sha256(evidence / name) == digest, f"multi-query artifact differs: {name}")
+    release = json.loads((evidence / "release-qualification.json").read_text())
+    require(release["status"] == "passed" and release["full_suite"]["failed"] == 0,
+            "release qualification did not pass")
+    for name, digest in release["runtime_files"].items():
+        require(sha256(root / "src/attnres" / name) == digest,
+                f"release qualification runtime differs: {name}")
+    archive = evidence / "release-qualification.tar.gz"
+    require(sha256(archive) == release["archive_sha256"], "release qualification archive differs")
+    with tarfile.open(archive) as stream:
+        members = stream.getmembers()
+        require(len(members) == len(release["files"])
+                and {m.name for m in members} == set(release["files"]),
+                "release qualification inventory differs")
+        for member in members:
+            require(member.isfile(), "release qualification member is not a file")
+            data = stream.extractfile(member).read()
+            require(hashlib.sha256(data).hexdigest() == release["files"][member.name],
+                    f"release qualification member differs: {member.name}")
+            if member.name in release["required_successful_exits"]:
+                require(data.strip() == b"0", f"failed release gate: {member.name}")
+        require(set(release["required_successful_exits"]) <= set(release["files"]),
+                "missing release gate status")
+    with tarfile.open(evidence / "qualification.tar.gz") as stream:
+        members = stream.getmembers()
+        require(len(members) == len(manifest["qualification_files"])
+                and {m.name for m in members} == set(manifest["qualification_files"]),
+                "multi-query qualification inventory differs")
+        for member in members:
+            require(member.isfile() and Path(member.name).name == member.name,
+                    "unsafe multi-query qualification member")
+            data = stream.extractfile(member).read()
+            require(hashlib.sha256(data).hexdigest() == manifest["qualification_files"][member.name],
+                    f"multi-query qualification member differs: {member.name}")
+            if member.name.endswith(".exit"):
+                require(data.strip() == b"0", f"failed multi-query gate: {member.name}")
+    archive = evidence / "measured-source.tar.gz"
+    require(sha256(archive) == manifest["source_archive_sha256"], "multi-query source hash differs")
+    with tempfile.TemporaryDirectory(prefix="multiquery-source-") as temporary:
+        measured = Path(temporary)
+        with tarfile.open(archive) as stream:
+            members = stream.getmembers()
+            require(len(members) == len(manifest["source_files"])
+                    and {m.name for m in members} == set(manifest["source_files"]),
+                    "multi-query source inventory differs")
+            for member in members:
+                path = Path(member.name)
+                require(member.isfile() and not path.is_absolute() and ".." not in path.parts,
+                        "unsafe multi-query source member")
+                data = stream.extractfile(member).read()
+                require(hashlib.sha256(data).hexdigest() == manifest["source_files"][member.name],
+                        f"multi-query source member differs: {member.name}")
+                target = measured / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+        identity = verify_runtime(root / "src/attnres", measured / "src/attnres")
+    # Only root exports and version metadata differ in the historical runtime.
+    # Their complete new bytes are already bound to the multi-query snapshot above.
+    preserved = []
+    for path in historical.rglob("*"):
+        if not path.is_file() or path.suffix == ".pyc":
+            continue
+        relative = path.relative_to(historical)
+        if relative.as_posix() in {"__init__.py", "__init__.pyi"}:
+            continue
+        require((root / "src/attnres" / relative).read_bytes() == path.read_bytes(),
+                f"historical single-query runtime differs: {relative}")
+        preserved.append(relative.as_posix())
+    identity["historical_single_query_files"] = sorted(preserved)
+    identity["multiquery_evidence_manifest_sha256"] = sha256(evidence / "manifest.json")
+    return identity
+
+
 def verify_release(root, work):
     root, work = Path(root).resolve(), Path(work).resolve()
     evidence = extract_evidence(root, work)
-    identity = verify_runtime(root / "src/attnres", evidence / "sources/final78/runner/src/attnres")
+    identity = verify_candidate_runtime(root, evidence / "sources/final78/runner/src/attnres")
     sys.path.insert(0, str(root))
     from benchmarks.source_identity import package_digest
     manifest = json.loads((root / "results/final_sweep/manifest.json").read_text())

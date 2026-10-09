@@ -503,10 +503,15 @@ def test_release_workflow_accepts_evidence_directory_and_rejects_other_results(t
                            workflow.index('(cd "$release_dir" && sha256sum -c SHA256SUMS)'))
     end = workflow.index('          PY', workflow.index(marker))
     script = textwrap.dedent(workflow[start:end])
-    evidence = tmp_path / "fast-attnres-2.0.1-evidence.tar.gz"
+    evidence = tmp_path / "fast-attnres-2.1.0-evidence.tar.gz"
     monkeypatch.setenv("RELEASE_DIR", str(tmp_path))
     required = ["results/final_sweep/manifest.json", "results/final_sweep/evidence.tar.gz",
-                "results/final_sweep/audit.json", "release-audit.json"]
+                "results/final_sweep/audit.json", "release-audit.json",
+                "results/multiquery_h100/manifest.json",
+                "results/multiquery_h100/measured-source.tar.gz",
+                "results/multiquery_h100/release-qualification.json",
+                "results/multiquery_h100/release-qualification.tar.gz",
+                "results/multiquery_h100/query_count_steps.json"]
     for extra in (None, "results/unrelated/report.json"):
         with tarfile.open(evidence, "w:gz") as archive:
             directory = tarfile.TarInfo("results/final_sweep")

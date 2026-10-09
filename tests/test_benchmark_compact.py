@@ -712,7 +712,13 @@ def test_source_profile_reads_loaded_fixed_tail_helpers(monkeypatch, variant, he
         raise ImportError("resource inspection must not load a kernel module")
 
     monkeypatch.setattr(importlib, "import_module", load)
-    monkeypatch.delitem(profile.sys.modules, helper, raising=False)
+    # A preceding GPU test may have populated the real kernel cache. This
+    # fixture models an empty process before adding exactly one loaded helper.
+    for name in list(profile.sys.modules):
+        if name == "attnres._kernels.fixed_tail" or (
+            name.startswith("_attnres_frozen_") and name.endswith("._kernels.fixed_tail")
+        ):
+            monkeypatch.delitem(profile.sys.modules, name)
     assert profile._resource_metadata([variant])["status"] == "unavailable"
     assert not imports
 

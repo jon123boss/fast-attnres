@@ -18,7 +18,7 @@ def test_citation_file_has_verified_public_identity():
     assert "title: Fast Attention Residuals" in citation
     assert "type: software" in citation
     assert "license: MIT" in citation
-    assert "version: 2.0.1" in citation
+    assert "version: 2.1.0" in citation
     assert "family-names: Su" in citation
     assert "given-names: Jonathan" in citation
     assert "2607.09694" in citation
@@ -57,8 +57,8 @@ def test_provenance_covers_kernel_and_license_identities(historical_release_root
     assert "v1.0.0/results/compiled_step" in provenance
     assert "5e02dd3a7651f5f2797eb8b12bbec401826031e1" in provenance
     from benchmarks.source_identity import package_digest
-    from scripts.verify_final_release import verify_runtime
-    verify_runtime(ROOT / "src/attnres", final_measured_source / "src/attnres")
+    from scripts.verify_final_release import verify_candidate_runtime, verify_runtime
+    verify_candidate_runtime(ROOT, final_measured_source / "src/attnres")
     final = json.loads((ROOT / "configs/bf16_final_sweep.json").read_text())
     assert final["candidate_package_sha256"] == package_digest(final_measured_source / "src/attnres")
     assert "configs/bf16_final_sweep.json" in provenance

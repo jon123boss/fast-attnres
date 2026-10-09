@@ -1,0 +1,17 @@
+{
+  "starting_main_sha": "658dc1bd5e1d3ad6db0da1d415b9871aaf2374f6",
+  "upstream_url": "https://github.com/jon123boss/fast-attnres",
+  "preserved_files": {
+    "src/attnres/api.py": "0556dc303cdaf79141bd9b01a2a15be7e330f9beff5d042a75c4d5c00c485fff",
+    "src/attnres/_sources.py": "187adccbe5c58bb43f71c82fb2a2ff3bacebb1599b87615e5e7afbdfd73c3b1e",
+    "src/attnres/modules.py": "1ad3a4ce5efc238cfc9b9f73ee2572a0d00152584510ed28f25f838121b6a247",
+    "src/attnres/_kernels/fixed_tail.py": "6bcd486df1fc7c860643765182b50abe2fe3ee95349b7fee65a136ba838c9a83",
+    "src/attnres/_kernels/fixed_tail_sources.py": "fddd621f074f52eb5cdb265d80e7dde96ae68eb14a6a2ae1eae9512dce6d9b37",
+    "src/attnres/_kernels/fla_full_sources.py": "2c03e6bf2e0c7c71e3e0fda647fd781fe8d2785b41e2141e3ace8a8cc07392d2",
+    "LICENSE": "1f373b38f897df1fffb9e5747f44b1a1f3249fffc7da687c96ee6f46a251901d",
+    "NOTICE": "e41d502c2ea57057bd1f603cbb0eca4330df6341511d95e554305e9ff44b8561",
+    "validation/frozen-2.0.1.json": "7c798d232e20c8622b0e70ac0e9c0e2852f45a0aa2abe16885dcb0ac9ca2462c",
+    "validation/historical_oracle_2_0_1.py": "17b5592e9d112441fd953b164dd8c24b9f000174d73f14385dee16faf8aefb05"
+  },
+  "scope": "Original single-query implementation, oracle, licenses and the archived 2.0.1 contract remain unchanged. Multi-query has separate H100 evidence; historical timings are not relabelled."
+}
