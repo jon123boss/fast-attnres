@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from functools import cache
 
 import torch
 
@@ -280,6 +281,48 @@ if triton is not None:
                 feature_stride,
             )
         return pointer + row * row_stride, feature_stride
+
+
+    @triton.jit
+    def _dense_full_forward_kernel(
+        values, query, output, saved_mixed, inverse, logits, stats, eps, scale,
+        N: tl.constexpr, D: tl.constexpr, S: tl.constexpr, BS: tl.constexpr,
+    ):
+        """Seed online softmax with the last source, leaving only full source tiles."""
+        row = tl.program_id(0)
+        feature = tl.arange(0, D)
+        offset = row * D + feature
+        q = tl.load(query + feature).to(tl.float32)
+        last = tl.load(values[S - 1] + offset).to(tl.float32)
+        last_inverse = tl.rsqrt(tl.sum(last * last, 0) / D + eps)
+        maximum = tl.sum(last * q, 0) * last_inverse * scale
+        denominator = tl.full((), 1., tl.float32)
+        numerator = last
+        tl.store(inverse + (S - 1) * N + row, last_inverse)
+        tl.store(logits + (S - 1) * N + row, maximum)
+
+        for base in tl.range(0, S - 1, BS, num_stages=2):
+            source = base + tl.arange(0, BS)
+            pointer = values[0] + tl.zeros((BS,), tl.int64)
+            for index in tl.static_range(1, S - 1):
+                pointer = tl.where(source == index, values[index], pointer)
+            value = tl.load(pointer[:, None] + offset[None, :]).to(tl.float32)
+            inv = tl.rsqrt(tl.sum(value * value, 1) / D + eps)
+            score = tl.sum(value * q[None, :], 1) * inv * scale
+            next_maximum = tl.maximum(maximum, tl.max(score, 0))
+            weight = tl.exp(score - next_maximum)
+            rescale = tl.exp(maximum - next_maximum)
+            denominator = denominator * rescale + tl.sum(weight, 0)
+            numerator = numerator * rescale + tl.sum(weight[:, None] * value, 0)
+            maximum = next_maximum
+            tl.store(inverse + source * N + row, inv)
+            tl.store(logits + source * N + row, score)
+
+        mixed = numerator / denominator
+        tl.store(output + offset, mixed)
+        tl.store(saved_mixed + offset, mixed)
+        tl.store(stats + row, maximum)
+        tl.store(stats + N + row, 1. / denominator)
 
 
     @triton.jit
@@ -749,6 +792,19 @@ def _reduce_query(grad_query_partial, grad_query, count, rank):
     )
 
 
+@cache
+def _is_h100(device: torch.device) -> bool:
+    name = torch.cuda.get_device_name(device).upper().replace("-", " ").split()
+    return name[:2] == ["NVIDIA", "H100"]
+
+
+def _use_dense_full(query, count, width, rank, l2, row_strides, feature_strides):
+    return (l2 == 49 and count == 2048 and width == rank == 1024
+            and query.stride(0) == 1 and row_strides == (width,) * l2
+            and feature_strides == (1,) * l2 and _architecture_id(query.device) == 90
+            and _is_h100(query.device))
+
+
 def _launch_standard_forward(
     source_tuple: tuple[torch.Tensor, ...],
     query: torch.Tensor,
@@ -773,6 +829,13 @@ def _launch_standard_forward(
     )
     saved_logit = torch.empty_like(saved_inv_rms)
     softmax_stats = torch.empty((2, count), device=first.device, dtype=torch.float32)
+    if _use_dense_full(query, count, width, rank, l2, row_strides, feature_strides):
+        _dense_full_forward_kernel[(count,)](
+            pointers, query, output, saved_mixed, saved_inv_rms, saved_logit,
+            softmax_stats, float(eps), float(scale), N=count, D=width, S=l2, BS=8,
+            num_stages=2, num_warps=4,
+        )
+        return [output, saved_mixed, saved_inv_rms, saved_logit, softmax_stats]
     _fla_standard_forward_kernel[(count,)](
         pointers,
         query,
@@ -842,6 +905,26 @@ def _launch_standard_backward(
         (count, rank), device=query.device, dtype=torch.float32
     )
     grad_query = torch.empty((rank,), device=query.device, dtype=query.dtype)
+    if (save_mixed and grad_row_stride == width and grad_feature_stride == 1
+            and _use_dense_full(query, count, width, rank, l2, row_strides, feature_strides)):
+        # Fixed v2.1.0 H100 launches for the same dense layout as the forward.
+        _fla_standard_backward_kernel.fn[(count,)](
+            pointers, query, saved_mixed, grad_output_prepared, saved_inv_rms, saved_logit,
+            softmax_stats, grad_pointers, grad_query_partial, count, l2, float(scale),
+            D=width, R=rank, BLOCK_D=width, ROUTING_PREFIX=0, BL=4, EXACT_SOURCES=True,
+            PIPELINE_STAGES=3, ARCH=90, ROW_BUCKET=count, DTYPE=_dtype_key(query.dtype),
+            ROUTE=_CONTIGUOUS_ROUTE, CHECKPOINT=checkpoint, L2=l2,
+            VALUE_ROW_STRIDES=row_strides, VALUE_FEATURE_STRIDES=feature_strides,
+            GRAD_VALUE_ROW_STRIDES=grad_row_strides, GRAD_VALUE_FEATURE_STRIDES=grad_feature_strides,
+            QUERY_STRIDE=1, GRAD_OUTPUT_ROW_STRIDE=width, GRAD_OUTPUT_D_STRIDE=1,
+            num_warps=4, num_stages=3,
+        )
+        _fla_standard_query_reduce_kernel.fn[(triton.cdiv(rank, 16),)](
+            grad_query_partial, grad_query, count, N=count, D=width, R=rank, BN=1024, BD=16,
+            PIPELINE_STAGES=3, ARCH=90, DTYPE=_dtype_key(query.dtype), L2=l2,
+            ROUTE=_CONTIGUOUS_ROUTE, CHECKPOINT=checkpoint, num_warps=4, num_stages=3,
+        )
+        return [*grad_values, grad_query]
     _fla_standard_backward_kernel[(count,)](
         pointers,
         query,

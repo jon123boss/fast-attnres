@@ -9,19 +9,22 @@ import pytest
 from benchmarks import bf16_report
 
 
-def test_final_sweep_local_identities_match_current_sources(final_measured_source):
+def test_final_sweep_identities_match_retained_sources(final_measured_source, v210_runtime):
     import hashlib
     from benchmarks.source_identity import package_digest
 
     root = Path(__file__).resolve().parents[1]
-    from scripts.verify_final_release import verify_candidate_runtime, verify_runtime
-    verify_candidate_runtime(root, final_measured_source / "src/attnres")
+    from scripts.verify_final_release import verify_candidate_runtime
+    verify_candidate_runtime(root, final_measured_source / "src/attnres", runtime=v210_runtime)
     contract = json.loads((root / "configs/bf16_final_sweep.json").read_text())
     assert contract["candidate_package_sha256"] == package_digest(final_measured_source / "src/attnres")
     for name, expected in contract["identities"].items():
-        # This historical campaign retains its original two-cast reference.
+        # The local replay contract combines the current evaluator with its retained oracle.
         source = final_measured_source if name == "validation/oracle.py" else root
         assert expected == hashlib.sha256((source / name).read_bytes()).hexdigest(), name
+    measured = json.loads((final_measured_source.parent / "contract.json").read_text())
+    for name, expected in measured["identities"].items():
+        assert hashlib.sha256((final_measured_source / name).read_bytes()).hexdigest() == expected, name
 
 
 GPUS = ("H100", "B200")

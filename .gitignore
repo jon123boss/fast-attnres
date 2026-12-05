@@ -17,3 +17,5 @@ results/*
 .DS_Store
 !results/multiquery_h100/
 !results/multiquery_h100/**
+!results/idlr_h100/
+!results/idlr_h100/**

@@ -8,8 +8,8 @@ authors:
 repository-code: "https://github.com/jon123boss/fast-attnres"
 url: "https://github.com/jon123boss/fast-attnres"
 license: MIT
-version: 2.1.0
-date-released: "2026-10-09"
+version: 2.2.0
+date-released: "2026-12-06"
 keywords:
   - Attention Residuals
   - LR-AttnRes

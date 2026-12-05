@@ -1,0 +1,31 @@
+{
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "inference": {
+    "archive_sha256": "03f8cdc6f57a8bc38c33aee7e525df1e8abfae6a12fe01a5a7ea9ecc2a497dda",
+    "build_commit": "882a7a2194766ac518568b85649794a8696b6d4f",
+    "installed_site": "idlr-wheel9",
+    "json_sha256": "884c8e4a67563e9447d564619fa4323ccf51df0e160071dca5278559b99a4c7f",
+    "kind": "historical_identical_inference_code",
+    "runtime_sha256": "2f055bd23d04b2d66234e6bd4f2efb7eb2c50a3454f4c4f80e8c40a5ed262fb7",
+    "version": "2.1.0+idlr.9",
+    "wheel_sha256": "ebcad4a58657712010d057255e0ddb673411d712e3108f339f138830e95b6ed5"
+  },
+  "inference_sha256": "884c8e4a67563e9447d564619fa4323ccf51df0e160071dca5278559b99a4c7f",
+  "legacy_v4_proof_sha256": "18d2900816b262b529cac2c9fdaa8e493de2bef47226e6996b8b4598bc407ca0",
+  "optional_terms": {
+    "failed": 0,
+    "passed": 26,
+    "sha256": "9f452e9959fd2a858bde968e482f0de1f6aa530a248a1bb6bd78503c5997665e"
+  },
+  "oracle_harness_sha256": "1771cea91c5f4645871c548d5aa1899139e26c5b3e84f46ffbad0afb9f5c83ae",
+  "oracle_sha256": "84924ab6072b08ee2fab98ac47151fcf960e15a69240188218af71211632169d",
+  "passed_cases": 10,
+  "runtime_sha256": "0920985d2b8097584ca6a48e7c4fca1632132228d941ad12e53893fef43853d6",
+  "source_list_fp64": {
+    "junit_sha256": "b7d95035baf13ae2162aff67fb6496b603ad42a643cef2af890c4e5edaa98361",
+    "passed": 9,
+    "receipt_sha256": "da42334f43e80d9d2b6aa8cd4271a28013f2b5915fd90c2a1b883420c3ac57f1"
+  },
+  "version": "2.1.0+idlr.11",
+  "wheel_sha256": "9a80c87792f3bd20e4c0754cfe5b66c7982a7e4f9ba24f37a08def221201c8ff"
+}

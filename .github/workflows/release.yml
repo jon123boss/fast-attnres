@@ -139,10 +139,13 @@ jobs:
                             "results/multiquery_h100/measured-source.tar.gz",
                             "results/multiquery_h100/release-qualification.json",
                             "results/multiquery_h100/release-qualification.tar.gz",
-                            "results/multiquery_h100/query_count_steps.json"}
+                            "results/multiquery_h100/query_count_steps.json",
+                            "results/idlr_h100/release_speed.json", "results/idlr_h100/README.md"}
           if not required_files <= names:
               raise SystemExit(f"final sweep evidence archive is incomplete: {required_files - names}")
-          if any(name.startswith("results/") and not (name == "results/final_sweep" or name.startswith("results/final_sweep/") or name.startswith("results/multiquery_h100/")) for name in names):
+          if any(name.startswith("results/") and name not in required_files
+                 and name != "results/final_sweep"
+                 and not name.startswith(("results/final_sweep/", "results/multiquery_h100/")) for name in names):
               raise SystemExit("unrelated timing evidence entered the release archive")
           print("verified final sweep evidence archive")
           PY

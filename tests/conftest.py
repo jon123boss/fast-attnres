@@ -33,3 +33,9 @@ def final_measured_source(tmp_path_factory):
     root = Path(__file__).resolve().parents[1]
     evidence = extract_evidence(root, tmp_path_factory.mktemp("final-evidence"))
     return evidence / "sources/final78/runner"
+
+
+@pytest.fixture(scope="session")
+def v210_runtime(tmp_path_factory):
+    from scripts.verify_final_release import retained_v210_runtime
+    return retained_v210_runtime(Path(__file__).resolve().parents[1], tmp_path_factory.mktemp("v210") / "attnres")

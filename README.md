@@ -1,5 +1,94 @@
 # Fast Attention Residuals
 
+## Installation
+
+```bash
+python -m pip install "fast-attnres==2.2.0"
+```
+
+Fast-AttnRes 2.2 adds block IDLR-AttnRes and the configurable
+[routing API](https://github.com/jon123boss/fast-attnres/blob/v2.2.0/docs/dynamic_routing.md).
+It includes standard, sliced, multi-query and selected-query reads.
+
+## Block IDLR-AttnRes
+
+`IDLRBlock` groups CUDA BF16 sublayers. Its default queries read a shared boundary.
+Each sublayer takes its routed input and returns a raw residual write. Register
+one router per group when constructing the model. Reusing a route configuration
+creates separate query and key parameters in every group.
+
+```python
+from torch import nn
+from attnres import IDLRBlock, IDLRRoute, IDLRState
+
+# In __init__
+affine = IDLRRoute(gain="vector")
+self.routers = nn.ModuleList(
+    IDLRBlock(rank=64, reads=len(group), query=affine, key=affine)
+    for group in self.sublayer_groups
+)
+
+# In forward
+state = IDLRState.from_embedding(embedding, storage="list")
+for router, group in zip(self.routers, self.sublayer_groups):
+    state = router.step(state, group)
+```
+
+With `storage="list"`, the next group receives a tuple containing the same
+source tensors and the new block sum. You can also pass a Python list or tuple
+directly to `router(history, boundary, group)`. The default constructor uses
+packed tensor storage. Each group appends its running sum to `state.history`.
+Pass `history_mode="full"` to append each write in order. In both modes
+`state.boundary_write` is the final raw sublayer output, which supplies the
+next block's query features. The initial history is a one-source view of the
+embedding. The tensor API remains `history, boundary = router(history, boundary, group)`.
+
+The query is `RMSNorm(a_i * boundary[..., -2*r:-r] + b_i)` and the key is
+`RMSNorm(key_gain * value[..., -r:] + key_bias)`. The adjacent slices require
+`D >= 2*r`. RMSNorm takes its mean over the rank. The default logit scale
+is 1. Each read learns its own bias and starts with zero query gain. Gains can
+be scalar or vector. Use `shared_bias=True` for one static query per block,
+`shared_gain=True` to tie gains within a block, or assign
+`self.routers[1].query_gain = self.routers[0].query_gain` before constructing
+the optimizer to tie them across blocks. Keys start with unit gain and zero bias.
+The first read of the first block returns the embedding.
+
+Configure the two routes independently with `IDLRRoute`. For example, each
+read below projects its latest raw write, while every key uses the last 64
+coordinates of its own value directly.
+
+```python
+from attnres import IDLRBlock, IDLRRoute
+
+router = IDLRBlock(
+    rank=64, reads=4,
+    query=IDLRRoute(source="latest", project_from=1024, gain=None, bias=True),
+    key=IDLRRoute(source="value", gain=None, bias=False, rms_norm=False),
+)
+```
+
+A disabled gain uses a multiplier of one. A disabled bias uses zero. Neither
+allocates a parameter. A learned projection has shape `[rank, project_from]`
+and runs before the affine transform. See the [source and scheduling
+reference](docs/dynamic_routing.md#block-route-configuration) for static,
+boundary, latest-write and value-summary queries.
+
+Training uses direct reads. Compile the model with `torch.compile(model)` to
+use the fused H100 block training kernel at supported four- and eight-read sizes.
+With boundary or static queries, 2,048 tokens, width 1,024, rank 256 and up to
+12 completed contiguous sources, the native source-list kernel uses one history
+gradient reduction per four- or eight-read group.
+
+For inference, call `model.eval()` and enter
+`torch.inference_mode()`. The default `strategy="auto"` selects
+between direct and two-phase reads. Use `"two_phase"` to batch the historical
+reads and merge local writes as they become available, or `"direct"` to
+recompute each read. Latest-write and value-summary queries use fresh direct reads.
+
+The [H100 training comparison](results/idlr_h100/README.md) times both learned affine
+transforms against v2.1.0 in a 24-layer language model.
+
+
 [![CI](https://github.com/jon123boss/fast-attnres/actions/workflows/ci.yml/badge.svg)](https://github.com/jon123boss/fast-attnres/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![PyTorch 2.13](https://img.shields.io/badge/tested-PyTorch_2.13-EE4C2C.svg)](https://pytorch.org/)
@@ -72,7 +161,7 @@ Install the release with the pinned CUDA runtime:
 
 ```bash
 python -m pip install --index-url https://download.pytorch.org/whl/cu126 torch==2.13.0
-python -m pip install "fast-attnres[cuda]==2.1.0"
+python -m pip install "fast-attnres[cuda]==2.2.0"
 ```
 
 For development, clone the repository and run `python -m pip install -e ".[cuda]"`.

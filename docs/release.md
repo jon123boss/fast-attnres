@@ -1,12 +1,10 @@
 # Releasing Fast-AttnRes
 
-Version 2.1.0 adds dense and selected multi-query reads. The prior single-query
-implementation and its H100/B200 evidence remain preserved. Multi-query has its
-own measured source snapshot, numerical qualification and H100 complete-step
-fixture under `results/multiquery_h100`.
-The release qualification report covers the pinned H100 runtime and the
-PyTorch 2.10 minimum; PyTorch 2.9's bundled Triton fails selected-query backward
-compilation. Multi-query has not been qualified on B200.
+Version 2.2.0 adds input-dependent low-rank Attention Residuals with configurable
+query and key transforms. The release verifies the runtime against the measured
+IDLR wheel, including the H100 FP64 training and source-list gradient checks.
+The prior single-query and multi-query evidence remains available for
+reproduction. PyTorch 2.10 is the minimum supported version.
 
 ## Build and verify
 
@@ -18,7 +16,7 @@ python -m pytest -m "not cuda" -q
 python scripts/verify_final_release.py --work /tmp/fast-attnres-release-audit
 SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)" \
   python scripts/build_release.py --output-dir dist/release
-python -m twine check dist/release/*.whl dist/release/fast_attnres-2.1.0.tar.gz
+python -m twine check dist/release/*.whl dist/release/fast_attnres-2.2.0.tar.gz
 (cd dist/release && shasum -a 256 -c SHA256SUMS)
 ```
 
@@ -34,9 +32,9 @@ exit statuses for every required gate and exact installed runtime hashes.
 
 The deterministic builder produces exactly four assets:
 
-- `fast_attnres-2.1.0-py3-none-any.whl`: runtime package.
-- `fast_attnres-2.1.0.tar.gz`: source distribution.
-- `fast-attnres-2.1.0-evidence.tar.gz`: the final evidence directory, immutable
+- `fast_attnres-2.2.0-py3-none-any.whl`: runtime package.
+- `fast_attnres-2.2.0.tar.gz`: source distribution.
+- `fast-attnres-2.2.0-evidence.tar.gz`: the final evidence directory, immutable
   raw source/report bundle, release audit, attribution and reproduction guidance.
 - `SHA256SUMS`: hashes of those three payloads.
 
@@ -49,7 +47,7 @@ only and must never be used for a published release.
 ## Publish
 
 After the exact release commit passes CI on `main`, push its matching protected
-`v2.1.0` tag. The release workflow verifies the frozen contract and evidence,
+`v2.2.0` tag. The release workflow verifies the frozen contract and evidence,
 builds and checks the assets, and creates build-provenance attestations. Only
 the wheel and source distribution are sent to PyPI through the existing `pypi`
 environment and OIDC trusted publisher. All four assets are attached to the
