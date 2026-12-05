@@ -1,5 +1,7 @@
 # Evaluator revisions
 
+IDLR 2.1.0+idlr.9 was built from `882a7a219476`. Its installed-wheel oracle and optional-term matrix passed, including the normalized scalar-gain derivative. The compressed oracle preserves the uncompressed measurement digest. The .7 proof is retained at `e45f20f`.
+
 2026-12-05: IDLR .7 qualifies independent public query and key routes and
 the sharded FP32 block backward. The installed archive was built from
 `8ef5d68`. The active oracle covers ten training geometries and the
