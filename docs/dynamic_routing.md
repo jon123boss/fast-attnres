@@ -1,7 +1,32 @@
 # Static, dynamic, and projected routing
 
-Use `IDLRBlock` to register learned parameters and carry history between sublayers. Use
-`attnres_routed` when the caller supplies its own features, parameters or source list.
+Register one `IDLRBlock` per group of sublayers on your model. This example uses
+eight reads, 256 routing coordinates and a learned vector gain on each side.
+Move the enclosing model to CUDA and pass BF16 embeddings and writer outputs.
+
+```python
+from attnres import IDLRBlock, IDLRRoute, IDLRState
+
+# In __init__
+affine = IDLRRoute(gain="vector")
+self.router = IDLRBlock(rank=256, reads=8, query=affine, key=affine, scale=256**-0.5)
+
+# In forward, after the token embedding
+state = IDLRState.from_embedding(embedding, storage="list")
+state = self.router.step(state, self.sublayers)  # eight writers in execution order
+```
+
+Pass the returned state to the next group's router. The embedding supplies the
+first boundary. Each subsequent boundary is the preceding group's final raw
+write. All eight reads use that boundary's `[..., -512:-256]` coordinates,
+and each read learns its own query gain and bias. Each history value supplies
+its own `[..., -256:]` key coordinates. The same immutable `affine` configuration
+creates separate query and key parameters.
+
+Compile the model for fused training. The same `step` call selects inference
+under `model.eval()` and `torch.inference_mode()`. For a plain RMS key, pass
+`key=IDLRRoute(gain=None, bias=False)`. Add `rms_norm=False` to use the raw
+slice. Each side can set these three options independently.
 
 ## Block route configuration
 
@@ -27,7 +52,6 @@ Each step returns a tuple and preserves source order, storage and repeated
 entries. The packed form starts with `x.unsqueeze(0)`. Both forms accept the
 same routes, full or block history, and inference strategies.
 
-The embedding is both the initial history value and the initial boundary.
 A static query with `bias=False` is zero and gives uniform finite-score mixing.
 Static queries have no input gain or projection. Block keys accept
 `source="value"` and use each source's own value, including the block partial
@@ -46,7 +70,9 @@ omits that parameter and uses identity gain. `bias=False` omits that
 parameter and adds zero. Query gains initialize to zero, query biases to
 a normal distribution with standard deviation 0.02, key gains to one and
 key biases to zero. `shared_gain` and `shared_bias` tie the corresponding
-query parameters across sites. An explicit route selects its own gain shape;
+query parameters across reads within a block. To tie gains across blocks too,
+assign the same parameter to their `query_gain` before creating the optimizer.
+An explicit route selects its own gain shape;
 `vector_gain` and `vector_key_gain` configure sides whose route is omitted.
 The default state dict supports strict loading of existing checkpoints.
 
