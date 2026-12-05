@@ -1,4 +1,4 @@
-"""Direct block reads over packed history and the optional current block sum."""
+"""Direct block reads over packed history or a source tuple and the current block sum."""
 import torch
 import triton
 import triton.language as tl
@@ -55,7 +55,7 @@ def _store_grad(DH, DP, GH, GP, s, n, cols, grad, mask, N: tl.constexpr, D: tl.c
 def _forward(H, P, L, Pout, Q, A, B, Y, W, I, C, N: tl.constexpr, S: tl.constexpr, D: tl.constexpr,
              R: tl.constexpr, BS: tl.constexpr, BD: tl.constexpr, BR: tl.constexpr,
              HAS_PARTIAL: tl.constexpr, GAIN_STRIDE: tl.constexpr, EPS: tl.constexpr,
-             SCALE: tl.constexpr, SOURCE_LIST: tl.constexpr = False):
+             SCALE: tl.constexpr, SOURCE_LIST: tl.constexpr):
     n = tl.program_id(0).to(tl.int64)
     s, d, r = tl.arange(0, BS), tl.arange(0, BD), tl.arange(0, BR)
     valid = s < S + HAS_PARTIAL
@@ -127,7 +127,7 @@ def _backward(H, P, Q, A, B, W, I, C, G, GH, GP, DH, DP, DQ, DA, DB, CO, N: tl.c
               BD: tl.constexpr, BR: tl.constexpr, HAS_PARTIAL: tl.constexpr,
               GAIN_STRIDE: tl.constexpr, SCALE: tl.constexpr, ACCUMULATE: tl.constexpr,
               PARAM_ROWS: tl.constexpr, SCALAR_GAIN: tl.constexpr, EPS: tl.constexpr,
-              SOURCE_LIST: tl.constexpr = False):
+              SOURCE_LIST: tl.constexpr):
     n = tl.program_id(0).to(tl.int64)
     s, d, r = tl.arange(0, BS), tl.arange(0, BD), tl.arange(0, BR)
     valid = s < S + HAS_PARTIAL
@@ -205,12 +205,19 @@ def _backward(H, P, Q, A, B, W, I, C, G, GH, GP, DH, DP, DQ, DA, DB, CO, N: tl.c
 def _history_backward(H, Q, A, B, G0, G1, G2, G3, C0, C1, C2, C3, GH, DH,
                       N: tl.constexpr, S: tl.constexpr, D: tl.constexpr, R: tl.constexpr,
                       BD: tl.constexpr, BR: tl.constexpr, GAIN_STRIDE: tl.constexpr, EPS: tl.constexpr,
-                      RMS_NORM: tl.constexpr):
+                      RMS_NORM: tl.constexpr, SOURCE_LIST: tl.constexpr):
     s = tl.program_id(0).to(tl.int64)
     n = tl.program_id(1).to(tl.int64)
     d, r = tl.arange(0, BD), tl.arange(0, BR)
     off = (s*N + n)*D
-    raw = tl.load(H + off + D-R+r, r < R, 0).to(tl.float32)
+    if SOURCE_LIST:
+        base = H[0]
+        for j in tl.static_range(1, S):
+            base = tl.where(s == j, H[j], base)
+        base += n*D
+    else:
+        base = H + off
+    raw = tl.load(base + D-R+r, r < R, 0).to(tl.float32)
     key, gain = _key_affine(raw, A, B, r, R, GAIN_STRIDE)
     if RMS_NORM:
         key *= tl.rsqrt(tl.sum(key*key, 0)/R + EPS)
@@ -232,10 +239,17 @@ def _history_backward(H, Q, A, B, G0, G1, G2, G3, C0, C1, C2, C3, GH, DH,
     if GH is not None:
         value_grad += tl.load(GH + off+d, d < D-R, 0).to(tl.float32)
         tail_grad += tl.load(GH + off+D-R+r, r < R, 0).to(tl.float32)
-    tl.store(DH + off+d, value_grad, d < D-R)
     if RMS_NORM:
         query_sum -= key*correction
-    tl.store(DH + off+D-R+r, tail_grad + gain*query_sum, r < R)
+    tail_grad += gain*query_sum
+    if SOURCE_LIST:
+        for j in tl.static_range(S):
+            if s == j:
+                tl.store(DH[j] + n*D+d, value_grad, d < D-R)
+                tl.store(DH[j] + n*D+D-R+r, tail_grad, r < R)
+    else:
+        tl.store(DH + off+d, value_grad, d < D-R)
+        tl.store(DH + off+D-R+r, tail_grad, r < R)
 
 
 class HistoryGradient(torch.autograd.Function):
@@ -264,7 +278,7 @@ class HistoryGradient(torch.autograd.Function):
                                   *(g.contiguous() if g is not None else None for g in read_grads),
                                   grad_history.contiguous() if grad_history is not None else None,
                                   dh, n, s, d, r, triton.next_power_of_2(d), triton.next_power_of_2(r),
-                                  gain.stride(-1) if gain is not None and gain.size(-1) > 1 else 0, ctx.eps, ctx.rms_norm, num_warps=2)
+                                  gain.stride(-1) if gain is not None and gain.size(-1) > 1 else 0, ctx.eps, ctx.rms_norm, False, num_warps=2)
         return dh, None, None, None, None, None
 
 
@@ -309,7 +323,7 @@ class BlockRead(torch.autograd.Function):
         updated = torch.empty_like(partial) if last is not None else None
         ctx.grouped = value_edge is not None
         _forward[(n,)](history, partial, last, updated, query, gain, bias, result, weights, inverse, projection,
-                       *dims, eps, scale, num_warps=2 if ctx.grouped and s >= 9 else 1)
+                       *dims, eps, scale, False, num_warps=2 if ctx.grouped and s >= 9 else 1)
         ctx.save_for_backward(history, updated if last is not None else partial, query, gain, bias,
                               weights, inverse, projection)
         ctx.added = last is not None
@@ -342,7 +356,7 @@ class BlockRead(torch.autograd.Function):
                                      grad_mix, carry,
                                      grad_partial.contiguous() if grad_partial is not None else None,
                                      dh, dp, dq, da, db, coeffs,
-                                     *ctx.dims, ctx.scale, carry is not None, rows, scalar_gain, ctx.eps,
+                                     *ctx.dims, ctx.scale, carry is not None, rows, scalar_gain, ctx.eps, False,
                                      num_warps=1)
         if inverse is None and ctx.needs_input_grad[5]:
             db = torch.zeros_like(bias)
@@ -415,23 +429,65 @@ def _source_forward(H0, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, 
 @triton.jit
 def _source_backward(H0, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15,
                      O0, O1, O2, O3, O4, O5, O6, O7, O8, O9, O10, O11, O12, O13, O14, O15,
-                     P, Q, A, B, W, I, C, G, GP, DP, DQ, DA, DB, N: tl.constexpr,
+                     P, Q, A, B, W, I, C, G, GP, DP, DQ, DA, DB, CO, N: tl.constexpr,
                      S: tl.constexpr, D: tl.constexpr, R: tl.constexpr, BS: tl.constexpr,
                      BD: tl.constexpr, BR: tl.constexpr, HAS_PARTIAL: tl.constexpr,
                      GAIN_STRIDE: tl.constexpr, SCALE: tl.constexpr, PARAM_ROWS: tl.constexpr,
                      SCALAR_GAIN: tl.constexpr, EPS: tl.constexpr):
     history = (H0, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15)
     grads = (O0, O1, O2, O3, O4, O5, O6, O7, O8, O9, O10, O11, O12, O13, O14, O15)
-    _backward(history, P, Q, A, B, W, I, C, G, None, GP, grads, DP, DQ, DA, DB, None,
+    _backward(history, P, Q, A, B, W, I, C, G, None, GP, grads, DP, DQ, DA, DB, CO,
               N, S, D, R, BS, BD, BR, HAS_PARTIAL, GAIN_STRIDE, SCALE, False, PARAM_ROWS,
               SCALAR_GAIN, EPS, True)
+
+
+@triton.jit
+def _source_group_backward(H0, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15,
+                           O0, O1, O2, O3, O4, O5, O6, O7, O8, O9, O10, O11, O12, O13, O14, O15,
+                           Q, A, B, G0, G1, G2, G3, C0, C1, C2, C3, N: tl.constexpr, S: tl.constexpr,
+                           D: tl.constexpr, R: tl.constexpr, BD: tl.constexpr, BR: tl.constexpr,
+                           STRIDE: tl.constexpr, EPS: tl.constexpr, RMS: tl.constexpr):
+    history = (H0, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15)
+    grads = (O0, O1, O2, O3, O4, O5, O6, O7, O8, O9, O10, O11, O12, O13, O14, O15)
+    _history_backward(history, Q, A, B, G0, G1, G2, G3, C0, C1, C2, C3, None, grads,
+                      N, S, D, R, BD, BR, STRIDE, EPS, RMS, True)
+
+
+class SourceHistoryGradient(torch.autograd.Function):
+    """Gather four read VJPs into each separate source's gradient buffer."""
+    @staticmethod
+    def forward(ctx, queries, gain, bias, eps, rms_norm, *history):
+        ctx.save_for_backward(queries, gain, bias, *history)
+        ctx.eps, ctx.rms_norm = eps, rms_norm
+        ctx.set_materialize_grads(False)
+        s = len(history)
+        n, d = history[0].shape
+        return (*(history[0].new_empty(1).expand(n, d) for _ in range(4)),
+                *(queries.new_empty(1).expand(n, 3, s) for _ in range(4)))
+
+    @staticmethod
+    def backward(ctx, *up):
+        q, gain, bias, *history = ctx.saved_tensors
+        s = len(history)
+        if all(g is None for g in up[:4]):
+            return (None,) * (5+s)
+        n, d = history[0].shape
+        r = q.size(-1)
+        grads = tuple(torch.empty_like(h) for h in history)
+        padding = (None,) * (16-s)
+        _source_group_backward[(s,n)](*history, *padding, *grads, *padding, q, gain, bias,
+                                      *(g.contiguous() if g is not None else None for g in up),
+                                      n, s, d, r, triton.next_power_of_2(d), triton.next_power_of_2(r),
+                                      gain.stride(-1) if gain is not None and gain.size(-1)>1 else 0,
+                                      ctx.eps, ctx.rms_norm, num_warps=2)
+        return None, None, None, None, None, *grads
 
 
 class SourceRead(torch.autograd.Function):
     """One read with an autograd input and independent output gradient per source position."""
 
     @staticmethod
-    def forward(ctx, partial, last, query, gain, bias, eps, scale, rms_norm, *history):
+    def forward(ctx, partial, last, query, gain, bias, eps, scale, rms_norm, value_edge, score_edge, *history):
         s = len(history)
         n, d = history[0].shape
         r = query.size(-1)
@@ -444,9 +500,11 @@ class SourceRead(torch.autograd.Function):
         inverse = torch.empty_like(weights) if rms_norm else None
         projection = torch.empty_like(weights) if rms_norm and r >= 128 else None
         updated = torch.empty_like(partial) if last is not None else None
+        ctx.grouped = value_edge is not None
         padding = (None,) * (16 - s)
         _source_forward[(n,)](*history, *padding, partial, last, updated, query, gain, bias,
-                              result, weights, inverse, projection, *dims, eps, scale, num_warps=1)
+                              result, weights, inverse, projection, *dims, eps, scale,
+                              num_warps=2 if ctx.grouped and s >= 9 else 1)
         ctx.save_for_backward(updated if last is not None else partial, query, gain, bias,
                               weights, inverse, projection, *history)
         ctx.dims, ctx.eps, ctx.scale, ctx.added = dims, eps, scale, last is not None
@@ -457,11 +515,12 @@ class SourceRead(torch.autograd.Function):
     def backward(ctx, grad_mix, grad_partial):
         n, s, _, r = ctx.dims[:4]
         if grad_mix is None:
-            return (grad_partial, grad_partial if ctx.added else None, *(None,) * (6 + s))
+            return (grad_partial, grad_partial if ctx.added else None, *(None,) * (8 + s))
         partial, query, gain, bias, weights, inverse, projection, *history = ctx.saved_tensors
         # Distinct stores matter even when two input addresses coincide. PyTorch
         # accumulates these cotangents on their original edges, including views.
-        dh = tuple(torch.empty_like(h) for h in history)
+        dh = (None,) * s if ctx.grouped else tuple(torch.empty_like(h) for h in history)
+        coeffs = query.new_empty((n, 3, s)) if ctx.grouped else None
         dp = torch.empty_like(partial) if partial is not None else None
         dq = torch.empty_like(query)
         param = gain if gain is not None else bias
@@ -473,10 +532,10 @@ class SourceRead(torch.autograd.Function):
         _source_backward[(n,)](*history, *padding, *dh, *padding, partial, query, gain, bias,
                                weights, inverse, projection, grad_mix.contiguous(),
                                grad_partial.contiguous() if grad_partial is not None else None,
-                               dp, dq, da, db, *ctx.dims, ctx.scale, rows, scalar, ctx.eps, num_warps=1)
+                               dp, dq, da, db, coeffs, *ctx.dims, ctx.scale, rows, scalar, ctx.eps, num_warps=1)
         if inverse is None and ctx.needs_input_grad[4]:
             db = torch.zeros_like(bias)
-        return dp, dp if ctx.added else None, dq, da, db, None, None, None, *dh
+        return dp, dp if ctx.added else None, dq, da, db, None, None, None, grad_mix if ctx.grouped else None, coeffs, *dh
 
 
 def train_source_block(history, queries, gain, bias, layers, eps, scale, *, rms_norm=True, query_at=None):
@@ -494,6 +553,14 @@ def train_source_block(history, queries, gain, bias, layers, eps, scale, *, rms_
     n = flat[0].shape[0]
     gain, bias = _parameter_views(gain, bias, n, d, r, rms_norm)
     queries = queries.expand(len(layers), n, r)
+    grouped = (query_at is None and len(layers) in (4, 8) and len(history) <= 12
+               and (n, d, r) == (2048, 1024, 256))
+    edges = None
+    if grouped:
+        queries = queries.contiguous()
+        edges = tuple(SourceHistoryGradient.apply(q4, gain, bias, eps, rms_norm, *flat)
+                      for q4 in queries.split(4, dim=0))
+        flat = tuple(h.detach() for h in flat)
     partial = last = None
     for site, (layer, query) in enumerate(zip(layers, queries.unbind())):
         write = None
@@ -514,8 +581,13 @@ def train_source_block(history, queries, gain, bias, layers, eps, scale, *, rms_
                                         or partial.device != first.device):
                 raise ValueError("the partial sum must match the shape, dtype and device of a history value")
             p = None if partial is None else partial.reshape(n, d).contiguous()
+            edge = coeff = None
+            if grouped:
+                quartet = edges[site // 4]
+                offset = site % 4
+                edge, coeff = quartet[offset], quartet[4 + offset]
             mixed, updated = SourceRead.apply(p, write, query.contiguous(), gain, bias,
-                                              eps, scale, rms_norm, *flat)
+                                              eps, scale, rms_norm, edge, coeff, *flat)
             if write is not None:
                 partial = updated.view_as(first)
         last = layer(mixed.view_as(first))

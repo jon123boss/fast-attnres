@@ -148,16 +148,25 @@ def test_distinct_leaves_sharing_storage_and_prefix_traffic():
     torch.testing.assert_close(got[1], common+seeds[1], atol=.02, rtol=.02)
 
 
-def test_real_shape_history_gradients():
+@pytest.mark.parametrize("sites,s,repeat,rms", [
+    (4, 8, False, True), (4, 1, False, True), (4, 4, True, True),
+    (4, 8, True, False), (4, 12, False, True),
+    pytest.param(8, 5, False, True, id="eight-separate"),
+    pytest.param(8, 1, False, True, id="eight-singleton"),
+    pytest.param(8, 6, True, True, id="eight-repeat"),
+    pytest.param(8, 8, True, False, id="eight-unnormalized"),
+])
+def test_real_shape_history_gradients(sites, s, repeat, rms):
     """A full H100 tile with sparse cotangents has a small, exact FP64 reference."""
     from attnres._kernels.idlr_block_training import train_source_block
 
     torch.manual_seed(7103)
-    n, d, r, s, sites = 2048, 1024, 256, 8, 4
+    n, d, r = 2048, 1024, 256
     idx = torch.tensor([0, 32, 511, 1024, 2047], device="cuda")
     def values():
         return torch.randn(n, d, device="cuda", dtype=torch.bfloat16, requires_grad=True)
-    h = tuple(values() for _ in range(s))
+    unique = tuple(values() for _ in range(s-int(repeat)))
+    h = unique + (unique[0],) if repeat else unique
     writes = tuple(values() for _ in range(sites))
     q = (torch.randn(sites, n, r, device="cuda")*.15).requires_grad_()
     a = (1+torch.randn(r, device="cuda")*.1).requires_grad_()
@@ -169,28 +178,41 @@ def test_real_shape_history_gradients():
             reads.append(x)
             return raw[i]
         callbacks = tuple(lambda x, i=i: write(i, x) for i in range(sites))
-        carry, last = train_source_block(history, queries, gain, bias, callbacks, 1e-6, .125)
+        carry, last = train_source_block(history, queries, gain, bias, callbacks, 1e-6, .125, rms_norm=rms)
         return (*reads, carry[-1], last)
 
+    # Each parameterized geometry deliberately specializes this same code object.
+    torch._dynamo.reset_code(forward.__code__)
     output = torch.compile(forward, fullgraph=True, dynamic=False)(h, q, a, b, writes)
     def leaf(x): return x.detach().requires_grad_()
-    short_h = tuple(leaf(x[idx]) for x in h)
+    short_unique = tuple(leaf(x[idx]) for x in unique)
+    short_h = short_unique + (short_unique[0],) if repeat else short_unique
     short_w = tuple(leaf(x[idx]) for x in writes)
     short_q, short_a, short_b = leaf(q[:, idx]), leaf(a), leaf(b)
     callbacks = tuple(lambda _, w=w: w for w in short_w)
-    reads, state, last = literal(short_h, short_q, short_a, short_b, callbacks, 1e-6, .125, True, None)
+    reads, state, last = literal(short_h, short_q, short_a, short_b, callbacks, 1e-6, .125, rms, None)
     expected = (*reads, state[-1], last)
     cot = tuple(torch.randn_like(x)*.03 for x in expected)
     selected = tuple(x[idx] for x in output)
     for x, ref in zip(selected, expected, strict=True):
         torch.testing.assert_close(x, ref, atol=.008, rtol=.008)
-    obs = torch.autograd.grad(selected, (*h, *writes, q, a, b), cot)
-    ref = torch.autograd.grad(expected, (*short_h, *short_w, short_q, short_a, short_b), cot)
-    for i, (x, want) in enumerate(zip(obs, ref, strict=True)):
-        if i <= s+sites:
-            dim = 1 if i == s+sites else 0
-            got = x.index_select(dim, idx)
-            assert torch.count_nonzero(x) == torch.count_nonzero(got)
-        else:
-            got = x
-        torch.testing.assert_close(got, want, atol=.004, rtol=.02)
+    query_index = len(unique) + sites
+    leaves = (*unique, *writes, q, a, b)
+    ref_leaves = (*short_unique, *short_w, short_q, short_a, short_b)
+    for live in (tuple(range(len(cot))), (2, sites), (sites-1,), (1, sites-2, sites)):
+        def grads(outputs, inputs):
+            return torch.autograd.grad(tuple(outputs[i] for i in live), inputs,
+                                       tuple(cot[i] for i in live), allow_unused=True, retain_graph=True)
+        obs, ref = grads(selected, leaves), grads(expected, ref_leaves)
+        for i, (x, want) in enumerate(zip(obs, ref, strict=True)):
+            if want is None:
+                assert x is None or torch.count_nonzero(x)==0
+                continue
+            assert x is not None
+            if i <= query_index:
+                dim = 1 if i == query_index else 0
+                got = x.index_select(dim, idx)
+                assert torch.count_nonzero(x) == torch.count_nonzero(got)
+            else:
+                got = x
+            torch.testing.assert_close(got, want, atol=.004, rtol=.02)

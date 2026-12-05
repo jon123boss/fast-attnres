@@ -20,8 +20,11 @@ def test_block_read(sources, partial, scalar, strength):
     bias = torch.randn(r, device="cuda").requires_grad_()
     eps, scale = 1e-5, 0.57
     h = torch.stack(values[:-1] if partial else values)
-    mixed, carried, _ = BlockRead.apply(h, values[-1] if partial else None, None, query,
-                                     gain.expand(n, r), bias.expand(n, r), eps, scale)
+    apply = BlockRead.apply
+    if sources == 2 and strength == .1:
+        apply = torch.compile(apply, fullgraph=True, dynamic=False)
+    mixed, carried, _ = apply(h, values[-1] if partial else None, None, query,
+                              gain.expand(n, r), bias.expand(n, r), eps, scale)
     assert carried.data_ptr() == h.data_ptr()
     v = torch.stack(values).double()
     x = gain.double() * v[..., -r:] + bias.double()
