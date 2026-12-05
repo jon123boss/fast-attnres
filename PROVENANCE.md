@@ -18,11 +18,12 @@ passed 26 cases at S8, N2048, D1024 and R256, including B8 with a
 normalized scalar key gain and disabled bias. The [previous .7 probe](validation/performance_sources/idlr7-optional-terms.json.gz)
 records the scalar-gradient error in that release.
 
-A separate randomized test of the functional source-list API retained three
-near-zero scalar query-gain gradients for independent replay. The H100 results
-differed from CPU FP64 by 1.26e-6 to 7.75e-6 when terms with summed absolute
-magnitude 776 to 905 cancelled. These three cases exceeded the scalar error
-criterion. CPU FP32 autograd also differed from FP64 on the same tensors.
+A randomized source-list stress test crossed its scalar query-gain error
+criterion in five eight-replay batches through 1,146,880 replays. On the
+saved inputs, terms with summed absolute magnitude 719 to 974 cancelled.
+The scalar gradients differed from independent FP64 replay by 1.26e-6 to
+9.76e-6. CPU FP32 autograd also showed cancellation. Direct public-block
+replay of the first three inputs gave errors of 1.26e-6 to 9.87e-6.
 
 The [installed inference checks](validation/performance_sources/idlr-installed-inference.json.gz)
 cover B4 and B8 at N1 and N256 with eight history sources, width 1024 and rank 64.

@@ -10,6 +10,9 @@ Thirty randomized, interleaved pairs replay warm CUDA graphs on one H100. Every 
 |---|---:|---:|---|---|---:|---:|---:|---:|
 | Block | 4 | 1024 / 256 | v2.1.0 static | list, 2.1.0+idlr.9 | 15.649 → 15.169 | -3.08% [-3.11%, -3.04%] | 17.965 → 17.491 | -2.64% [-2.67%, -2.62%] |
 | Block | 8 | 1024 / 256 | v2.1.0 static | list, 2.1.0+idlr.9 | 14.250 → 14.170 | -0.56% [-0.59%, -0.53%] | 16.563 → 16.489 | -0.46% [-0.49%, -0.43%] |
+| Block | 4 | 256 / 256 | v2.1.0 static | list, 2.1.0+idlr.9 | 15.535 → 15.176 | -2.30% [-2.34%, -2.26%] | 17.847 → 17.501 | -1.96% [-1.99%, -1.91%] |
+| Block | 4 | 256 / 256 | Learned Q, plain K | list, 2.1.0+idlr.9 | 14.888 → 15.171 | +1.90% [+1.88%, +1.94%] | 17.205 → 17.496 | +1.67% [+1.64%, +1.71%] |
+| Block | 8 | 256 / 256 | Learned Q, plain K | list, 2.1.0+idlr.9 | 14.018 → 14.181 | +1.19% [+1.14%, +1.23%] | 16.342 → 16.501 | +1.01% [+0.97%, +1.05%] |
 
 Block history stores completed block sums and the current partial. Full history stores every raw write. The plain IDLR control uses the same dynamic sources and RMS normalization with unit gains and zero biases. Its storage matches the paired learned-affine IDLR arm. The plain-key control learns the same query as the treatment and omits only the key gain and bias.
 
