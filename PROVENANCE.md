@@ -6,10 +6,23 @@ The installed `2.1.0+idlr.9` H100 wheel passed 10 FP64 training geometries,
 the installed package to the [full oracle](validation/performance_sources/idlr-installed-oracle.json.gz)
 by the SHA-256 of its uncompressed JSON.
 
+The wheel can be rebuilt from [commit 8ee7b3a](https://github.com/jon123boss/fast-attnres/tree/8ee7b3a9f9baa2b6cdd1536a5f70abe599b0fbb2).
+The public commit and the build receipt's development commit have the same Git tree.
+The build used setuptools 84.2.1, wheel 0.48.0, pip 23.2.1 and
+`SOURCE_DATE_EPOCH=1796428800`. With those tools installed, run
+`SOURCE_DATE_EPOCH=1796428800 python -m pip wheel --no-deps --no-build-isolation .`
+from a clean checkout of that commit.
+
 The [optional-term probe](validation/performance_sources/idlr-optional-terms.json.gz)
 passed 26 cases at S8, N2048, D1024 and R256, including B8 with a
 normalized scalar key gain and disabled bias. The [previous .7 probe](validation/performance_sources/idlr7-optional-terms.json.gz)
 records the scalar-gradient error in that release.
+
+A separate randomized test of the functional source-list API retained three
+near-zero scalar query-gain gradients for independent replay. The H100 results
+differed from CPU FP64 by 1.26e-6 to 7.75e-6 when terms with summed absolute
+magnitude 776 to 905 cancelled. These three cases exceeded the scalar error
+criterion. CPU FP32 autograd also differed from FP64 on the same tensors.
 
 The [installed inference checks](validation/performance_sources/idlr-installed-inference.json.gz)
 cover B4 and B8 at N1 and N256 with eight history sources, width 1024 and rank 64.

@@ -21,7 +21,8 @@ def test_block_read(sources, partial, scalar, strength):
     eps, scale = 1e-5, 0.57
     h = torch.stack(values[:-1] if partial else values)
     apply = BlockRead.apply
-    if sources == 2 and strength == .1:
+    compiled = sources == 2 and strength == .1
+    if compiled:
         apply = torch.compile(apply, fullgraph=True, dynamic=False)
     mixed, carried, _ = apply(h, values[-1] if partial else None, None, query,
                               gain.expand(n, r), bias.expand(n, r), eps, scale)
@@ -45,7 +46,11 @@ def test_block_read(sources, partial, scalar, strength):
     only_carry = torch.randn_like(carried)
     gh, gq = torch.autograd.grad(carried, (h, query), only_carry, allow_unused=True)
     torch.testing.assert_close(gh, only_carry, atol=0, rtol=0)
-    assert gq is None
+    if compiled and gq is not None:
+        # AOTAutograd can materialize the unused query adjoint for an alias output.
+        torch.testing.assert_close(gq, torch.zeros_like(query), atol=0, rtol=0)
+    else:
+        assert gq is None
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA BF16 kernel")

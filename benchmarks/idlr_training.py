@@ -11,6 +11,7 @@ import json
 import random
 import statistics
 import sys
+import time
 from pathlib import Path
 
 import torch
@@ -70,10 +71,12 @@ def parse_args():
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--reads", type=int, choices=(4, 8), required=True)
     parser.add_argument("--idlr-storage", choices=("list", "packed"), default="list")
+    parser.add_argument("--timing", choices=("graph", "host"), default="graph",
+                        help="warm CUDA graph or synchronized wall time with Python launching the groups")
     parser.add_argument("--history", choices=("block", "full"), default="block")
     parser.add_argument("--rank", type=int, default=256)
-    parser.add_argument("--baseline-route", choices=("static", "plain-idlr"), default="static",
-                        help="plain-idlr isolates the cost of learning both affine transforms")
+    parser.add_argument("--baseline-route", choices=("static", "plain-idlr", "plain-key"), default="static",
+                        help="plain-idlr isolates both learned transforms; plain-key isolates the learned key transform")
     parser.add_argument("--baseline-rank", type=int, default=1024)
     parser.add_argument("--layers", type=int, default=24)
     parser.add_argument("--batch", type=int, default=2)
@@ -119,7 +122,8 @@ def run(args, before_timing=lambda: None, after_timing=lambda: None):
     else:
         control_rank = rank
         plain = IDLRRoute(gain=None, bias=False)
-        control = nn.ModuleList(IDLRBlock(rank, reads, query=plain, key=plain, scale=rank ** -.5)
+        query = IDLRRoute(gain="vector") if args.baseline_route == "plain-key" else plain
+        control = nn.ModuleList(IDLRBlock(rank, reads, query=query, key=plain, scale=rank ** -.5)
                                 for _ in writers).cuda()
         control_group = idlr_group
     affine = IDLRRoute(gain="vector", bias=True, rms_norm=True)
@@ -127,10 +131,14 @@ def run(args, before_timing=lambda: None, after_timing=lambda: None):
         IDLRBlock(rank, reads, query=affine, key=affine, scale=rank ** -.5) for _ in writers
     ).cuda()
     with torch.no_grad():
-        for router in dynamic:
+        for index, router in enumerate(dynamic):
             if args.baseline_route == "plain-idlr":
                 router.query_gain.fill_(1.)
                 router.query_bias.zero_()
+            elif args.baseline_route == "plain-key":
+                router.query_gain.normal_(0, .15)
+                control[index].query_gain.copy_(router.query_gain)
+                control[index].query_bias.copy_(router.query_bias)
             else:
                 router.query_gain.normal_(0, .15)
                 router.key_gain.uniform_(.9, 1.1)
@@ -178,20 +186,47 @@ def run(args, before_timing=lambda: None, after_timing=lambda: None):
             restore()
             gradients()
             optimizer.step()
-        graph = torch.cuda.CUDAGraph()
-        start, backward, end = [torch.cuda.Event(enable_timing=True, external=True) for _ in range(3)]
-        for event in (start, backward, end):
-            event.record(stream)
-        stream.synchronize()
-        restore()
-        with torch.cuda.graph(graph, stream=stream):
-            start.record(stream)
+        if args.timing == "graph":
+            graph = torch.cuda.CUDAGraph()
+            start, backward, end = [torch.cuda.Event(enable_timing=True, external=True) for _ in range(3)]
+            for event in (start, backward, end):
+                event.record(stream)
+            stream.synchronize()
+            restore()
+            with torch.cuda.graph(graph, stream=stream):
+                start.record(stream)
+                loss, grads = gradients()
+                backward.record(stream)
+                optimizer.step()
+                end.record(stream)
+            restore()
+            graph.replay()
+
+            def measure():
+                restore()
+                graph.replay()
+                end.synchronize()
+                return start.elapsed_time(backward), start.elapsed_time(end)
+        else:
+            start = torch.cuda.Event(enable_timing=True)
+            backward = torch.cuda.Event(enable_timing=True)
+            restore()
             loss, grads = gradients()
-            backward.record(stream)
             optimizer.step()
-            end.record(stream)
-        restore()
-        graph.replay()
+
+            def measure():
+                restore()
+                stream.synchronize()
+                host_start = time.perf_counter_ns()
+                start.record(stream)
+                outputs = gradients()
+                backward.record(stream)
+                optimizer.step()
+                stream.synchronize()
+                wall_ms = (time.perf_counter_ns() - host_start) / 1e6
+                del outputs
+                return start.elapsed_time(backward), wall_ms
+
         stream.synchronize()
         if not loss.isfinite() or not all(grad.isfinite().all() for grad in grads):
             raise RuntimeError("nonfinite training result")
@@ -199,15 +234,8 @@ def run(args, before_timing=lambda: None, after_timing=lambda: None):
             raise RuntimeError("incomplete AdamW update")
         loss_value = loss.item()
 
-        def measure():
-            restore()
-            graph.replay()
-            end.synchronize()
-            return start.elapsed_time(backward), start.elapsed_time(end)
-
         print(group.__name__, loss_value, len(params), flush=True)
-        # Keep all graph outputs and captured allocations alive across both arms.
-        return measure, (loss, grads, optimizer, graph), loss_value, len(params)
+        return measure, (loss, grads, optimizer), loss_value, len(params)
 
     arms = [capture(control_group, control, control_rank ** -.5),
             capture(idlr_group, dynamic, rank ** -.5)]
@@ -233,7 +261,7 @@ def run(args, before_timing=lambda: None, after_timing=lambda: None):
     payload = dict(baseline_kernel_sha256=baseline_hash, version=package.__version__,
                    idlr_source_sha256=hashes,
                    harness_sha256=harness_hash, terminal_read="shared full-width static query",
-                   baseline_route=args.baseline_route,
+                   timing=args.timing, baseline_route=args.baseline_route,
                    baseline_storage="native source tuple" if control_group is legacy_group else args.idlr_storage,
                    idlr_storage=args.idlr_storage,
                    gpu=torch.cuda.get_device_name(), torch=str(torch.__version__), reads=reads,

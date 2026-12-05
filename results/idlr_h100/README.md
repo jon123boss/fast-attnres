@@ -8,10 +8,12 @@ Thirty randomized, interleaved pairs replay warm CUDA graphs on one H100. Every 
 
 | History | Reads per group | Control / IDLR rank | Control | IDLR storage and build | Forward + backward, control → IDLR | Paired change | Complete update, control → IDLR | Paired change |
 |---|---:|---:|---|---|---:|---:|---:|---:|
-| Block | 4 | 1024 / 256 | v2.1.0 static | packed, 2.1.0+idlr.7 | 15.678 → 15.024 | -4.17% [-4.19%, -4.15%] | 17.991 → 17.348 | -3.57% [-3.59%, -3.55%] |
-| Block | 8 | 1024 / 256 | v2.1.0 static | packed, 2.1.0+idlr.7 | 14.256 → 14.080 | -1.23% [-1.26%, -1.20%] | 16.574 → 16.398 | -1.03% [-1.06%, -1.01%] |
+| Block | 4 | 1024 / 256 | v2.1.0 static | list, 2.1.0+idlr.9 | 15.649 → 15.169 | -3.08% [-3.11%, -3.04%] | 17.965 → 17.491 | -2.64% [-2.67%, -2.62%] |
+| Block | 8 | 1024 / 256 | v2.1.0 static | list, 2.1.0+idlr.9 | 14.250 → 14.170 | -0.56% [-0.59%, -0.53%] | 16.563 → 16.489 | -0.46% [-0.49%, -0.43%] |
 
-Block history stores completed block sums and the current partial. Full history stores every raw write. The plain IDLR control uses the same dynamic sources and RMS normalization with unit gains and zero biases. Its storage matches the paired learned-affine IDLR arm.
+Block history stores completed block sums and the current partial. Full history stores every raw write. The plain IDLR control uses the same dynamic sources and RMS normalization with unit gains and zero biases. Its storage matches the paired learned-affine IDLR arm. The plain-key control learns the same query as the treatment and omits only the key gain and bias.
+
+The installed `2.1.0+idlr.9` wheel has SHA-256 `ebcad4a58657712010d057255e0ddb673411d712e3108f339f138830e95b6ed5`. Its source tree is available at [8ee7b3a](https://github.com/jon123boss/fast-attnres/tree/8ee7b3a9f9baa2b6cdd1536a5f70abe599b0fbb2).
 
 ## Reproduce
 
@@ -24,6 +26,10 @@ python -m benchmarks.idlr_training --baseline ../fast-attnres-v2.1.0 \
     --reads 4 --rank 256 --out h100-b4-r256.json
 ```
 
-Use `--reads 8` for the eight-read group, `--rank 64` for narrower IDLR, or `--baseline-rank 256` to compare against static sliced LR-AttnRes. `--history full` keeps every individual write in both arms. Use `--idlr-storage packed` to reproduce packed history and `--baseline-route plain-idlr` to isolate both learned affine transforms.
+Use `--reads 8` for the eight-read group, `--rank 64` for narrower IDLR, or `--baseline-rank 256` to compare against static sliced LR-AttnRes. `--history full` keeps every individual write in both arms. Use `--idlr-storage packed` to reproduce packed history and `--baseline-route plain-idlr` to isolate both learned affine transforms. Use `--baseline-route plain-key` to isolate the key transform.
 
 [Individual samples, implementation hashes and configuration](training.json) · [Training benchmark](../../benchmarks/idlr_training.py)
+
+## Legacy full-rank operator
+
+The original API with 49 separate sources, 2,048 tokens and width/rank 1,024 took 248.78 → 239.71 µs for forward plus backward (-3.62% [-3.67%, -3.57%]). Each of the 40 paired observations averages 32 calls. Both arms ran in the same CUDA graph with randomized measurement order, identical inputs and identical launch configurations. The benchmark also changed the shared input and checked both graph orderings against the independent reference. [Raw samples and correctness checks](legacy.json.gz)
