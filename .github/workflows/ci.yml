@@ -236,6 +236,7 @@ jobs:
                 python - <<'PY'
           import importlib.metadata
           import os
+          import tomllib
           from pathlib import Path
 
           import torch
@@ -245,7 +246,12 @@ jobs:
           install_dir = Path(os.environ["ATTNRES_INSTALL_DIR"]).resolve()
           package_file = Path(attnres.__file__).resolve()
           assert install_dir in package_file.parents, package_file
-          assert importlib.metadata.version("fast-attnres") == "2.1.0"
+          project = Path(os.environ["GITHUB_WORKSPACE"]) / "pyproject.toml"
+          with project.open("rb") as metadata:
+              expected_version = tomllib.load(metadata)["project"]["version"]
+          dist = importlib.metadata.distribution("fast-attnres")
+          assert Path(dist.locate_file("")).resolve() == install_dir
+          assert dist.version == attnres.__version__ == expected_version
           required_exports = {"attnres", "attnres_multi", "attnres_selected", "LearnedQuery", "__version__"}
           assert required_exports <= set(attnres.__all__)
           values = torch.randn(2, 1, 4, dtype=torch.bfloat16)

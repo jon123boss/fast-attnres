@@ -2,9 +2,8 @@
 
 ## Install the IDLR build
 
-```bash
-python -m pip install ./fast_attnres-2.1.0+idlr.7-py3-none-any.whl
-```
+From this checkout, run `python -m pip install .`. For a prebuilt wheel, run
+`python -m pip install ./fast_attnres-2.1.0+idlr.8-py3-none-any.whl`.
 
 The wheel includes the v2.1.0 standard, sliced, multi-query and selected-query kernels.
 It adds block IDLR-AttnRes and the configurable [routing API](docs/dynamic_routing.md).
@@ -13,25 +12,30 @@ It adds block IDLR-AttnRes and the configurable [routing API](docs/dynamic_routi
 
 `IDLRBlock` groups CUDA BF16 sublayers. Its default queries read a shared boundary.
 Each sublayer takes its routed input and returns a raw residual write. Register
-one router per group when constructing the model.
+one router per group when constructing the model. Reusing a route configuration
+creates separate query and key parameters in every group.
 
 ```python
 from torch import nn
-from attnres import IDLRBlock, IDLRState
+from attnres import IDLRBlock, IDLRRoute, IDLRState
 
 # In __init__
+affine = IDLRRoute(gain="vector")
 self.routers = nn.ModuleList(
-    IDLRBlock(rank=64, reads=len(group), vector_gain=True, vector_key_gain=True)
+    IDLRBlock(rank=64, reads=len(group), query=affine, key=affine)
     for group in self.sublayer_groups
 )
 
 # In forward
-state = IDLRState.from_embedding(embedding)
+state = IDLRState.from_embedding(embedding, storage="list")
 for router, group in zip(self.routers, self.sublayer_groups):
     state = router.step(state, group)
 ```
 
-By default, each block appends its running sum to `state.history`.
+With `storage="list"`, the next group receives a tuple containing the same
+source tensors and the new block sum. You can also pass a Python list or tuple
+directly to `router(history, boundary, group)`. The default constructor uses
+packed tensor storage. Each group appends its running sum to `state.history`.
 Pass `history_mode="full"` to append each write in order. In both modes
 `state.boundary_write` is the final raw sublayer output, which supplies the
 next block's query features. The initial history is a one-source view of the
@@ -75,6 +79,9 @@ use a separate reduction. For inference, call `model.eval()` and enter
 between direct and two-phase reads. Use `"two_phase"` to batch the historical
 reads and merge local writes as they become available, or `"direct"` to
 recompute each read. Latest-write and value-summary queries use fresh direct reads.
+
+The [H100 training comparison](results/idlr_h100/README.md) times both learned affine
+transforms against v2.1.0 in a 24-layer language model.
 
 
 [![CI](https://github.com/jon123boss/fast-attnres/actions/workflows/ci.yml/badge.svg)](https://github.com/jon123boss/fast-attnres/actions/workflows/ci.yml)

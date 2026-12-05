@@ -72,15 +72,15 @@ def test_idlr_freeze_rejects_changed_or_added_runtime(tmp_path):
 def test_installed_idlr_wheel_has_its_own_measured_receipt():
     from scripts.verify_idlr_release import verify_sealed_measurement
     receipt = verify_sealed_measurement(Path(__file__).resolve().parents[1])
-    assert receipt["version"] == "2.1.0+idlr.7" and receipt["passed_cases"] == 10
+    assert receipt["version"] == "2.1.0+idlr.8" and receipt["passed_cases"] == 10
 
 
 @pytest.mark.parametrize("mutation", ["stale_wheel", "missing_adjoint", "unused_history", "group_not_launched"])
 def test_installed_idlr_rejects_mixed_or_incomplete_cases(tmp_path, mutation):
     import json
-    from scripts.verify_idlr_release import ORACLE, verify_installed_oracle
+    from scripts.verify_idlr_release import ORACLE, read_oracle, verify_installed_oracle
     root = Path(__file__).resolve().parents[1]
-    report = json.loads((root / ORACLE).read_bytes())
+    report = json.loads(read_oracle(root / ORACLE))
     name = "b4r128s9n4096" if mutation == "unused_history" else "b4r256s5"
     if mutation == "group_not_launched":
         name = "b4r256s12"
@@ -120,21 +120,50 @@ def test_installed_inference_rejects_wrong_dispatch_or_replay(tmp_path, mutation
         verify_inference(tmp_path, json.loads((root / RECEIPT).read_bytes()))
 
 
-def test_extended_optional_term_receipt_retains_scalar_gain_miss(tmp_path):
+def test_extended_optional_term_receipt_rejects_scalar_gain_miss(tmp_path):
     import gzip
     import json
-    from scripts.verify_idlr_release import OPTIONAL_TERMS, digest, verify_optional_terms
+    from scripts.verify_idlr_release import OPTIONAL_TERMS, RECEIPT, digest, verify_optional_terms
 
     root = Path(__file__).resolve().parents[1]
-    evidence = json.loads(gzip.decompress((root/OPTIONAL_TERMS).read_bytes()))
+    evidence = json.loads(gzip.decompress((root / OPTIONAL_TERMS).read_bytes()))
     report = json.loads(evidence["report_json"])
-    case, = [r for r in report["cases"] if r["rms_failures"]]
-    case["rms_failures"] = []
+    case, = [r for r in report["cases"] if r["reads"] == 8 and r["gain"] == "scalar"
+             and not r["bias"] and r["rms_norm"]]
+    case["rms_failures"].append({"edge": "gain", "rms": 4e-6, "ref": 7e-6})
     evidence["report_json"] = json.dumps(report)
     evidence["report_sha256"] = digest(evidence["report_json"].encode())
-    (tmp_path/"src").symlink_to(root/"src", target_is_directory=True)
-    path = tmp_path/OPTIONAL_TERMS
+    (tmp_path / "src").symlink_to(root / "src", target_is_directory=True)
+    path = tmp_path / OPTIONAL_TERMS
     path.parent.mkdir(parents=True)
-    path.write_bytes(gzip.compress(json.dumps(evidence).encode()))
-    with pytest.raises(ValueError, match="recorded RMS failure"):
-        verify_optional_terms(tmp_path, {"gpu": report["runtime"]["gpu"]})
+    path.write_bytes(gzip.compress(json.dumps(evidence).encode(), mtime=0))
+    with pytest.raises(ValueError, match="missing or failing case"):
+        verify_optional_terms(tmp_path, json.loads((root / RECEIPT).read_bytes()))
+
+
+def test_installed_oracle_gzip_retains_measured_json_digest(tmp_path):
+    import gzip
+    import json
+    from scripts.verify_idlr_release import ORACLE, RECEIPT, digest, read_oracle
+
+    root = Path(__file__).resolve().parents[1]
+    archive = root / ORACLE
+    raw = read_oracle(archive)
+    assert archive.suffixes[-2:] == [".json", ".gz"] and not archive.with_suffix("").exists()
+    assert digest(raw) == json.loads((root / RECEIPT).read_bytes())["oracle_sha256"]
+    changed = tmp_path / archive.name
+    changed.write_bytes(gzip.compress(raw, mtime=42))
+    with pytest.raises(ValueError, match="gzip header"):
+        read_oracle(changed)
+
+
+def test_refined_idlr_retains_v210_operator_bytes():
+    from scripts.verify_idlr_release import verify_legacy_lineage, verify_source
+
+    root = Path(__file__).resolve().parents[1]
+    files = verify_source(root)
+    assert "attnres/_kernels/routed_candidates.py" not in files
+    assert verify_legacy_lineage(root, files)
+    files["attnres/_kernels/fixed_tail_sources.py"] = "0" * 64
+    with pytest.raises(ValueError, match="shipped v2.1.0 operator"):
+        verify_legacy_lineage(root, files)

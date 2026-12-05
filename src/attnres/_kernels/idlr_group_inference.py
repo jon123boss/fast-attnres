@@ -44,10 +44,23 @@ def _score_row(row, q, a, b, lane, D: tl.constexpr, R: tl.constexpr, HD: tl.cons
 
 
 @triton.jit
+def _source_row(history, source, token, S: tl.constexpr, HS: tl.constexpr, HN: tl.constexpr,
+                SOURCE_LIST: tl.constexpr):
+    if SOURCE_LIST:
+        pointer = history[0]
+        for i in tl.static_range(1, S):
+            pointer = tl.where(source == i, history[i], pointer)
+        return pointer + token * HN
+    else:
+        return history[0] + source * HS + token * HN
+
+
+@triton.jit
 def _score_decode(
-    history, queries, gain, bias, scores,
+    H0, H1, H2, H3, H4, H5, H6, H7,
+    H8, H9, H10, H11, H12, H13, H14, H15, queries, gain, bias, scores,
     S: tl.constexpr, N: tl.constexpr, D: tl.constexpr, R: tl.constexpr, B: tl.constexpr,
-    HS: tl.constexpr, HN: tl.constexpr, HD: tl.constexpr,
+    HS: tl.constexpr, HN: tl.constexpr, HD: tl.constexpr, SOURCE_LIST: tl.constexpr,
     QB: tl.constexpr, QN: tl.constexpr, QR: tl.constexpr,
     G_LITERAL: tl.constexpr, G_VALUE: tl.constexpr, GB: tl.constexpr, GR: tl.constexpr,
     BB: tl.constexpr, BR_STRIDE: tl.constexpr, EPS: tl.constexpr, SCALE: tl.constexpr,
@@ -60,16 +73,18 @@ def _score_decode(
     q, a, b = _read_query_affine(
         queries, gain, bias, reader, lane, token, B, R, QB, QN, QR,
         G_LITERAL, G_VALUE, GB, GR, BB, BR_STRIDE)
-    row = history + source * HS + token * HN
+    row = _source_row((H0, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15),
+                      source, token, S, HS, HN, SOURCE_LIST)
     score = _score_row(row, q, a, b, lane, D, R, HD, EPS, SCALE)
     tl.store(scores + source * N * B + token * B + reader, score, reader < B)
 
 
 @triton.jit
 def _mix_history(
-    history, queries, gain, bias, scores, mixed, lse,
+    H0, H1, H2, H3, H4, H5, H6, H7,
+    H8, H9, H10, H11, H12, H13, H14, H15, queries, gain, bias, scores, mixed, lse,
     S: tl.constexpr, N: tl.constexpr, D: tl.constexpr, R: tl.constexpr, B: tl.constexpr,
-    HS: tl.constexpr, HN: tl.constexpr, HD: tl.constexpr,
+    HS: tl.constexpr, HN: tl.constexpr, HD: tl.constexpr, SOURCE_LIST: tl.constexpr,
     QB: tl.constexpr, QN: tl.constexpr, QR: tl.constexpr,
     G_LITERAL: tl.constexpr, G_VALUE: tl.constexpr, GB: tl.constexpr, GR: tl.constexpr,
     BB: tl.constexpr, BR_STRIDE: tl.constexpr, EPS: tl.constexpr, SCALE: tl.constexpr,
@@ -94,7 +109,8 @@ def _mix_history(
         accum = tl.full((TB, TD), 0., tl.float32)
         for source in range(S):
             source64 = source.to(tl.int64)
-            row = history + source64 * HS + token * HN
+            row = _source_row((H0, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15),
+                              source64, token, S, HS, HN, SOURCE_LIST)
             if PRECOMPUTED:
                 score = tl.load(scores + source64 * N * B + token * B + reader,
                                 reader < B, other=0.)
@@ -163,17 +179,39 @@ def _affine(key_gain, key_bias, device, readers, rank):
 def infer_group_prefix(history, queries, key_gain, key_bias, eps, scale):
     """Return FP32 (mixed[B,N,D], logsumexp[B,N]) for known normalized queries.
 
-    Packed history [S,N,D] is shared by all readers. Each key is
+    Readers share packed [S,N,D] history or a tuple of up to 16 [N,D] sources. Each key is
     RMSNorm(key_bias[b] + key_gain[b] * history[..., -R:]), scored against
     queries[b] in FP32. Gain can be per-read scalar [B] or vector [B,R].
     Broadcast forms are also accepted. If B == R, a 1D gain is per-reader;
     use [1,R] for a shared rank vector. Empty history writes (0, -inf).
     """
-    _tensor(history, "history", _FLOATS)
-    _tensor(queries, "queries", (torch.float32,), history.device)
-    if history.ndim != 3 or queries.ndim != 3:
-        raise ValueError("expected history [S,N,D] and queries [B,N,R]")
-    sources, tokens, width = history.shape
+    source_list = isinstance(history, (list, tuple))
+    if source_list:
+        if not 1 <= len(history) <= 16:
+            raise ValueError("expected 1 to 16 history sources")
+        history = tuple(history)
+        first = history[0]
+        _tensor(first, "history", _FLOATS)
+        if first.ndim != 2:
+            raise ValueError("expected source tensors [N,D]")
+        for value in history[1:]:
+            _tensor(value, "history", (first.dtype,), first.device)
+            if value.shape != first.shape or value.stride() != first.stride():
+                raise ValueError("source shapes and strides must match")
+        sources, (tokens, width) = len(history), first.shape
+        hs, (hn, hd) = 0, first.stride()
+        slots = history + (None,) * (16-sources)
+    else:
+        first = history
+        _tensor(history, "history", _FLOATS)
+        if history.ndim != 3:
+            raise ValueError("expected packed history [S,N,D]")
+        sources, tokens, width = history.shape
+        hs, hn, hd = history.stride()
+        slots = (history,) + (None,) * 15
+    _tensor(queries, "queries", (torch.float32,), first.device)
+    if queries.ndim != 3:
+        raise ValueError("expected queries [B,N,R]")
     readers, query_tokens, rank = queries.shape
     if query_tokens != tokens or not 1 <= rank <= width:
         raise ValueError("queries must have matching N and 1 <= R <= D")
@@ -185,12 +223,11 @@ def infer_group_prefix(history, queries, key_gain, key_bias, eps, scale):
     if eps <= 0:
         raise ValueError("eps must be positive")
 
-    gain, affine = _affine(key_gain, key_bias, history.device, readers, rank)
-    mixed = torch.empty((readers, tokens, width), device=history.device, dtype=torch.float32)
-    lse = torch.empty((readers, tokens), device=history.device, dtype=torch.float32)
+    gain, affine = _affine(key_gain, key_bias, first.device, readers, rank)
+    mixed = torch.empty((readers, tokens, width), device=first.device, dtype=torch.float32)
+    lse = torch.empty((readers, tokens), device=first.device, dtype=torch.float32)
     if tokens == 0:
         return mixed, lse
-    hs, hn, hd = history.stride()
     qb, qn, qr = queries.stride()
     tr = triton.next_power_of_2(rank)
     td_full = triton.next_power_of_2(width)
@@ -202,21 +239,21 @@ def infer_group_prefix(history, queries, key_gain, key_bias, eps, scale):
     # B*D accumulators live and uses feature stripes with contiguous stores.
     split = sources > 0 and (tokens <= 16 or tb * td_full > 8192)
     td = min(td_full, 256) if split or tb * td_full > 8192 else td_full
-    common = dict(S=sources, N=tokens, D=width, R=rank, B=readers, HS=hs, HN=hn, HD=hd,
+    common = dict(S=sources, N=tokens, D=width, R=rank, B=readers, SOURCE_LIST=source_list, HS=hs, HN=hn, HD=hd,
                   QB=qb, QN=qn, QR=qr, EPS=float(eps), SCALE=float(scale), TB=tb, TR=tr,
                   **affine)
-    with torch.cuda.device(history.device):
+    with torch.cuda.device(first.device):
         if split:
-            scores = torch.empty((sources, tokens, readers), device=history.device,
+            scores = torch.empty((sources, tokens, readers), device=first.device,
                                  dtype=torch.float32)
             score_warps = 4 if tb * tr <= 4096 else 8
             _score_decode[(sources * tokens, reader_tiles)](
-                history, queries, gain, key_bias, scores, **common,
+                *slots, queries, gain, key_bias, scores, **common,
                 num_warps=score_warps, enable_fp_fusion=False)
         else:
             scores = mixed  # Never accessed by the fused specialization.
         mix_warps = 4 if tb * max(td, tr if not split else 1) <= 4096 else 8
         _mix_history[(tokens * triton.cdiv(width, td), reader_tiles)](
-            history, queries, gain, key_bias, scores, mixed, lse, **common,
+            *slots, queries, gain, key_bias, scores, mixed, lse, **common,
             TD=td, PRECOMPUTED=split, num_warps=mix_warps, enable_fp_fusion=False)
     return mixed, lse

@@ -360,3 +360,31 @@ def test_explicit_triton_dispatch_forces_new_kernel_and_retains_tensor_zero(monk
     assert calls[0][1]["query"] is static
     assert calls[1][1]["query"] is dynamic
     assert calls[1][1]["query_offset"] == 5
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA routed backward")
+@pytest.mark.parametrize("key_gain,shift", [(1., None), (0., .1), (-.8, .1)])
+def test_normalized_scalar_gains_match_fp64(key_gain, shift):
+    torch.manual_seed(19463)
+    rank = 64
+    values = torch.randn(5, 32, 128, device="cuda", dtype=torch.bfloat16)
+    q = torch.randn(32, rank, device="cuda")
+    probe = torch.randn_like(values[0])
+    bias = torch.linspace(-shift, shift, rank, device="cuda") if shift else 0.
+    scale = rank**-.5
+    def gains(dtype):
+        return tuple(torch.tensor(v, device="cuda", dtype=dtype, requires_grad=True)
+                     for v in (key_gain, -.75))
+    a, c = gains(torch.float32)
+    result = attnres_routed(tuple(values.unbind()), rank=rank, query_input=q,
+                            key=RoutingTransform(c=a, d=bias), query=RoutingTransform(c=c, d=bias),
+                            eps=1e-6, scale=scale, backend="triton")
+    actual = torch.autograd.grad(result, (a, c), probe)
+    a, c = gains(torch.float64)
+    k = torch.nn.functional.rms_norm(values[..., -rank:].double()*a + bias, (rank,), eps=1e-6)
+    query = torch.nn.functional.rms_norm(q.double()*c + bias, (rank,), eps=1e-6)
+    weights = ((k * query).sum(-1)*scale).softmax(0)
+    mixed = (weights[..., None] * values.double()).sum(0)
+    expected = torch.autograd.grad(mixed, (a, c), probe.double())
+    for observed, reference in zip(actual, expected):
+        torch.testing.assert_close(observed.double(), reference, atol=2e-7, rtol=.002)

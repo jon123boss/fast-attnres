@@ -110,8 +110,9 @@ def _transform(z, a, b, c, shift, mask, R: tl.constexpr,
 
 
 @triton.jit
-def _transform_backward(grad, z, unit, rho, a, c, mask, R: tl.constexpr,
-                        NORM: tl.constexpr, STATIC: tl.constexpr,
+def _transform_backward(grad, z, unit, rho, a, c, shift, mask, R: tl.constexpr,
+                        NORM: tl.constexpr, STATIC: tl.constexpr, EPS: tl.constexpr,
+                        SCALAR_GAIN: tl.constexpr, ZERO_SHIFT: tl.constexpr,
                         CENTER_BIAS: tl.constexpr = False):
     grad = tl.where(mask, grad, 0.)
     if STATIC:
@@ -128,7 +129,15 @@ def _transform_backward(grad, z, unit, rho, a, c, mask, R: tl.constexpr,
         dx = tl.where(mask, dx, 0.)
         dz = dx * c
         da = grad * unit
-        dc = dx * z
+        if NORM and SCALAR_GAIN:
+            # The scalar gain acts along the radial direction. Keep its epsilon-sized derivative.
+            radial = EPS * rho * z
+            if not ZERO_SHIFT:
+                b = tl.where(mask, shift, 0.)
+                radial += (tl.sum(unit*b, 0)*z - tl.sum(unit*z, 0)*b)/R
+            dc = tl.where(mask, rho*rho * du * radial, 0.)
+        else:
+            dc = dx * z
         dd = dx
     db = grad * 0. if CENTER_BIAS else grad
     return dz, da, db, dc, dd
@@ -256,24 +265,12 @@ def _forward_kernel(
 @triton.jit
 def _store_partial(partials, gradient, n, r, R: tl.constexpr,
                    INDEX: tl.constexpr, KINDS: tl.constexpr,
-                   OFFSETS: tl.constexpr, N: tl.constexpr,
-                   PARTIAL_WIDTH: tl.constexpr, COEFFICIENT_MAJOR: tl.constexpr):
-    # Each coefficient owns a contiguous slab: [N] for a scalar or [N, R]
-    # for a vector.  A token-major [N, sum(widths)] layout would make every
-    # scalar reduction read one FP32 value at a potentially very wide stride.
-    # Grouping by coefficient keeps scalar loads coalesced while retaining
-    # contiguous rank lanes for the vector writer and reducer.
+                   OFFSETS: tl.constexpr, PARTIAL_WIDTH: tl.constexpr):
     if KINDS[INDEX] == 1:
-        if COEFFICIENT_MAJOR:
-            offset = OFFSETS[INDEX] * N + n
-        else:
-            offset = n * PARTIAL_WIDTH + OFFSETS[INDEX]
+        offset = n * PARTIAL_WIDTH + OFFSETS[INDEX]
         tl.store(partials + offset, tl.sum(gradient, 0))
     elif KINDS[INDEX] == 2:
-        if COEFFICIENT_MAJOR:
-            offset = OFFSETS[INDEX] * N + n * R + r
-        else:
-            offset = n * PARTIAL_WIDTH + OFFSETS[INDEX] + r
+        offset = n * PARTIAL_WIDTH + OFFSETS[INDEX] + r
         tl.store(partials + offset, gradient, r < R)
 
 
@@ -295,7 +292,6 @@ def _backward_kernel(
     K_DIRECT: tl.constexpr, K_ROW_STRIDES: tl.constexpr, K_FEATURE_STRIDES: tl.constexpr,
     Q_RS: tl.constexpr, Q_FS: tl.constexpr,
     G_RS: tl.constexpr, G_FS: tl.constexpr,
-    COEFFICIENT_MAJOR: tl.constexpr = False,
 ):
     n = tl.program_id(0).to(tl.int64)
     d = tl.arange(0, BD)
@@ -358,8 +354,9 @@ def _backward_kernel(
         score_grad_sum += ds
         dq += ds * k
         dkz, da, db, dc, dd = _transform_backward(ds * q, kz, ku, krho,
-                                                   ka, kc, rm, R, KEY_NORM, KEY_STATIC,
-                                                   CENTER_BIAS=True)
+                                                   ka, kc, kd, rm, R, KEY_NORM, KEY_STATIC, EPS,
+                                                   GRAD_KINDS[2] == 1,
+                                                   KINDS[3] == 0 and CONSTANTS[3] == 0., CENTER_BIAS=True)
         dka += da
         dkb += db
         dkc += dc
@@ -383,18 +380,23 @@ def _backward_kernel(
                 gt = tl.load(grad_output + n * G_RS + _feature_offset(KEY_OFFSET + r, G_FS),
                              rm, other=0).to(tl.float32)
             tl.store(gp + KEY_OFFSET + r, p * gt + dkz, rm)
+    if KINDS[2] == 1 and not KEY_STATIC:
+        # A shared zero inner gain gives every source the same key.
+        dq = tl.where((kc == 0.) & (tl.abs(dq) < float("inf")), 0., dq)
     dqz, dqa, dqb, dqc, dqd = _transform_backward(dq, qz, qu, qrho,
-                                                  qa, qc, rm, R, QUERY_NORM, QUERY_STATIC)
+                                                  qa, qc, qd, rm, R, QUERY_NORM, QUERY_STATIC, EPS,
+                                                  GRAD_KINDS[6] == 1,
+                                                  KINDS[7] == 0 and CONSTANTS[7] == 0.)
     if not QUERY_STATIC:
         tl.store(grad_query_input + n * R + r, dqz, rm)
-    _store_partial(partials, dka, n, r, R, 0, GRAD_KINDS, OFFSETS, N, PARTIAL_WIDTH, COEFFICIENT_MAJOR)
-    _store_partial(partials, dkb, n, r, R, 1, GRAD_KINDS, OFFSETS, N, PARTIAL_WIDTH, COEFFICIENT_MAJOR)
-    _store_partial(partials, dkc, n, r, R, 2, GRAD_KINDS, OFFSETS, N, PARTIAL_WIDTH, COEFFICIENT_MAJOR)
-    _store_partial(partials, dkd, n, r, R, 3, GRAD_KINDS, OFFSETS, N, PARTIAL_WIDTH, COEFFICIENT_MAJOR)
-    _store_partial(partials, dqa, n, r, R, 4, GRAD_KINDS, OFFSETS, N, PARTIAL_WIDTH, COEFFICIENT_MAJOR)
-    _store_partial(partials, dqb, n, r, R, 5, GRAD_KINDS, OFFSETS, N, PARTIAL_WIDTH, COEFFICIENT_MAJOR)
-    _store_partial(partials, dqc, n, r, R, 6, GRAD_KINDS, OFFSETS, N, PARTIAL_WIDTH, COEFFICIENT_MAJOR)
-    _store_partial(partials, dqd, n, r, R, 7, GRAD_KINDS, OFFSETS, N, PARTIAL_WIDTH, COEFFICIENT_MAJOR)
+    _store_partial(partials, dka, n, r, R, 0, GRAD_KINDS, OFFSETS, PARTIAL_WIDTH)
+    _store_partial(partials, dkb, n, r, R, 1, GRAD_KINDS, OFFSETS, PARTIAL_WIDTH)
+    _store_partial(partials, dkc, n, r, R, 2, GRAD_KINDS, OFFSETS, PARTIAL_WIDTH)
+    _store_partial(partials, dkd, n, r, R, 3, GRAD_KINDS, OFFSETS, PARTIAL_WIDTH)
+    _store_partial(partials, dqa, n, r, R, 4, GRAD_KINDS, OFFSETS, PARTIAL_WIDTH)
+    _store_partial(partials, dqb, n, r, R, 5, GRAD_KINDS, OFFSETS, PARTIAL_WIDTH)
+    _store_partial(partials, dqc, n, r, R, 6, GRAD_KINDS, OFFSETS, PARTIAL_WIDTH)
+    _store_partial(partials, dqd, n, r, R, 7, GRAD_KINDS, OFFSETS, PARTIAL_WIDTH)
 
 
 def _reduction_tiles(rank, grad_kinds):
@@ -412,7 +414,6 @@ def _parameter_reduce_kernel(partials, gradients, reduced, N: tl.constexpr,
                              BN: tl.constexpr, BR: tl.constexpr,
                              CHUNK_ROWS: tl.constexpr, ACTIVE: tl.constexpr,
                              TILE_STARTS: tl.constexpr,
-                             COEFFICIENT_MAJOR: tl.constexpr = False,
                              FLAT_REDUCTION_GRID: tl.constexpr = False):
     tile = tl.program_id(0)
     if CHUNK_ROWS > 0:
@@ -426,7 +427,6 @@ def _parameter_reduce_kernel(partials, gradients, reduced, N: tl.constexpr,
             chunk = tl.program_id(1).to(tl.int64)
         begin = chunk * CHUNK_ROWS
         end = begin + CHUNK_ROWS
-        reduced_rows: tl.constexpr = (N + CHUNK_ROWS - 1) // CHUNK_ROWS
     else:
         chunk = 0
         begin = 0
@@ -438,17 +438,11 @@ def _parameter_reduce_kernel(partials, gradients, reduced, N: tl.constexpr,
                 acc = tl.full((), 0., tl.float32)
                 for start in range(begin, end, BN):
                     n = (start + tl.arange(0, BN)).to(tl.int64)
-                    if COEFFICIENT_MAJOR:
-                        offset = OFFSETS[ACTIVE[ordinal]] * N + n
-                    else:
-                        offset = n * PARTIAL_WIDTH + OFFSETS[ACTIVE[ordinal]]
+                    offset = n * PARTIAL_WIDTH + OFFSETS[ACTIVE[ordinal]]
                     x = tl.load(partials + offset, n < N, other=0)
                     acc += tl.sum(x, 0)
                 if CHUNK_ROWS > 0:
-                    if COEFFICIENT_MAJOR:
-                        offset = OFFSETS[ACTIVE[ordinal]] * reduced_rows + chunk
-                    else:
-                        offset = chunk * PARTIAL_WIDTH + OFFSETS[ACTIVE[ordinal]]
+                    offset = chunk * PARTIAL_WIDTH + OFFSETS[ACTIVE[ordinal]]
                     tl.store(reduced + offset, acc)
                 else:
                     tl.store(gradients[ACTIVE[ordinal]], acc)
@@ -457,18 +451,12 @@ def _parameter_reduce_kernel(partials, gradients, reduced, N: tl.constexpr,
                 acc = tl.zeros((BR,), tl.float32)
                 for start in range(begin, end, BN):
                     n = (start + tl.arange(0, BN)).to(tl.int64)
-                    if COEFFICIENT_MAJOR:
-                        offset = OFFSETS[ACTIVE[ordinal]] * N + n[:, None] * R + r[None, :]
-                    else:
-                        offset = n[:, None] * PARTIAL_WIDTH + OFFSETS[ACTIVE[ordinal]] + r[None, :]
+                    offset = n[:, None] * PARTIAL_WIDTH + OFFSETS[ACTIVE[ordinal]] + r[None, :]
                     x = tl.load(partials + offset,
                                 (n[:, None] < N) & (r[None, :] < R), other=0)
                     acc += tl.sum(x, 0)
                 if CHUNK_ROWS > 0:
-                    if COEFFICIENT_MAJOR:
-                        offset = OFFSETS[ACTIVE[ordinal]] * reduced_rows + chunk * R + r
-                    else:
-                        offset = chunk * PARTIAL_WIDTH + OFFSETS[ACTIVE[ordinal]] + r
+                    offset = chunk * PARTIAL_WIDTH + OFFSETS[ACTIVE[ordinal]] + r
                     tl.store(reduced + offset, acc, r < R)
                 else:
                     tl.store(gradients[ACTIVE[ordinal]] + r, acc, r < R)
@@ -565,7 +553,7 @@ def _common(sources, keys, query_input, coefficients, indices, constants, packed
 
 def forward(sources, keys, query_input, coefficients, indices, constants, packed,
             keys_packed, rank, key_offset, key_norm, query_norm, eps, scale,
-            save_aux=True, *, forward_mode="online"):
+            save_aux=True):
     (shape, value, key_value, q, parameters, _gv, _gk, common, options,
      _offsets, _pw, keepalive) = _common(
          sources, keys, query_input, coefficients, indices, constants, packed,
@@ -581,18 +569,7 @@ def forward(sources, keys, query_input, coefficients, indices, constants, packed
     else:
         # Dummy pointers are never accessed in SAVE_AUX=False specialization.
         mixed = logits = stats = output
-    kernel = _forward_kernel
-    if forward_mode != "online":
-        # Explicit private benchmark switch, not production dispatch.
-        from .routed_candidates import _conditional_forward_kernel, _score_first_forward_kernel
-        if forward_mode == "conditional":
-            kernel = _conditional_forward_kernel
-        elif forward_mode == "score_first":
-            kernel = _score_first_forward_kernel
-            options = dict(options, BS=triton.next_power_of_2(s))
-        else:
-            raise ValueError("forward_mode must be online, conditional, or score_first")
-    kernel[(n,)](
+    _forward_kernel[(n,)](
         value, key_value, q, parameters, output, mixed, logits, stats,
         SAVE_AUX=save_aux, BD=triton.next_power_of_2(d), BR=triton.next_power_of_2(rank),
         **common, **options)
@@ -602,8 +579,7 @@ def forward(sources, keys, query_input, coefficients, indices, constants, packed
 
 def backward(sources, keys, query_input, coefficients, indices, constants, packed,
              keys_packed, rank, key_offset, key_norm, query_norm, eps, scale,
-             mixed, logits, stats, grad_output, coefficient_grad_mask=None, *,
-             coefficient_major=False):
+             mixed, logits, stats, grad_output, coefficient_grad_mask=None):
     gradients = [torch.empty_like(v, memory_format=torch.contiguous_format) for v in sources]
     key_gradients = [torch.empty_like(k, memory_format=torch.contiguous_format) for k in keys]
     (shape, value, key_value, q, parameters, grad_value, grad_key, common, options,
@@ -642,7 +618,7 @@ def backward(sources, keys, query_input, coefficients, indices, constants, packe
         grad_value, grad_key if grad_key is not None else value,
         grad_query if grad_query is not None else value, partials,
         GRAD_KINDS=grad_kinds, OFFSETS=offsets, PARTIAL_WIDTH=pw,
-        COEFFICIENT_MAJOR=coefficient_major, G_RS=grad_row, G_FS=grad_feature,
+        G_RS=grad_row, G_FS=grad_feature,
         BD=triton.next_power_of_2(d),
         BR=triton.next_power_of_2(rank), **common, **options)
     coefficient_gradients = [torch.empty_like(p, memory_format=torch.contiguous_format)
@@ -668,13 +644,12 @@ def backward(sources, keys, query_input, coefficients, indices, constants, packe
             _parameter_reduce_kernel[grid](
                 partials, grad_args, reduced, N=n, R=rank, KINDS=grad_kinds,
                 OFFSETS=offsets, PARTIAL_WIDTH=pw, BN=128, BR=32, CHUNK_ROWS=256, ACTIVE=active, TILE_STARTS=tile_starts,
-                COEFFICIENT_MAJOR=coefficient_major, FLAT_REDUCTION_GRID=flat_grid,
+                FLAT_REDUCTION_GRID=flat_grid,
                 num_warps=4, num_stages=1)
             partials = reduced
         _parameter_reduce_kernel[(tiles,)](
             partials, grad_args, first, N=reduce_rows, R=rank, KINDS=grad_kinds, OFFSETS=offsets,
             PARTIAL_WIDTH=pw, BN=min(128, triton.next_power_of_2(reduce_rows)), BR=32, CHUNK_ROWS=0, ACTIVE=active, TILE_STARTS=tile_starts,
-            COEFFICIENT_MAJOR=coefficient_major,
             num_warps=4, num_stages=1)
     del keepalive
     return gradients, key_gradients, grad_query, [g for g in coefficient_gradients if g is not None]

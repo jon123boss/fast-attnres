@@ -14,7 +14,7 @@ from attnres.modules import LearnedQuery as ModuleLearnedQuery
 def test_root_exports_learned_query_and_version_without_shadowing_function():
     assert LearnedQuery is ModuleLearnedQuery
     assert package.LearnedQuery is LearnedQuery
-    assert __version__ == "2.1.0+idlr.7"
+    assert __version__ == "2.1.0+idlr.8"
     assert package.__version__ == __version__
     assert callable(attnres)
     assert attnres is package.attnres

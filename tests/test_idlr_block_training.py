@@ -151,3 +151,29 @@ def test_nonfinite_unnormalized_common_key_bias(bad):
     bias[0] = bad
     _, mixed = train_block(h, q, None, bias, (lambda x: x,), 1e-6, 1., rms_norm=False)
     assert mixed.isnan().all()
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA BF16 kernel")
+@pytest.mark.parametrize("initial_gain", [0., 1., -.75])
+@pytest.mark.parametrize("with_bias", [False, True])
+@pytest.mark.parametrize("shape", [(64, 128, 64), (2048, 1024, 256)])
+def test_scalar_normalized_key_gain_matches_fp64(initial_gain, with_bias, shape):
+    from attnres._kernels.idlr_block_training import train_block
+
+    torch.manual_seed(41672)
+    n, d, rank = shape
+    h = torch.randn(3, n, d, device="cuda", dtype=torch.bfloat16)
+    q = torch.randn(1, n, rank, device="cuda")
+    gain = torch.tensor(initial_gain, device="cuda", requires_grad=True)
+    bias = torch.zeros(rank, device="cuda") if with_bias else None
+    up = torch.randn_like(h[0])
+    _, actual = train_block(h, q, gain, bias, (lambda x: x,), 1e-6, .125)
+    grad, = torch.autograd.grad(actual, gain, up)
+
+    precise = gain.detach().double().requires_grad_()
+    x = h[..., -rank:].double()*precise
+    k = x*(x.square().mean(-1, keepdim=True)+1e-6).rsqrt()
+    weights = ((k*q.double()).sum(-1)*.125).softmax(0)
+    result = (weights[..., None]*h.double()).sum(0)
+    expected, = torch.autograd.grad(result, precise, up.double())
+    torch.testing.assert_close(grad.double(), expected, atol=2e-7, rtol=.002)

@@ -268,3 +268,84 @@ def test_unnormalized_nonfinite_bias_in_prefix_and_suffix(device):
             torch.testing.assert_close(first, direct_reads[0], equal_nan=True)
             last = block.read(prefix, 1, writes=boundary.unsqueeze(0))
             assert last.isnan().all() and direct_reads[1].isnan().all()
+
+
+@pytest.mark.parametrize("bias_mode", ["absent", "zero", "learned"])
+def test_scalar_query_gain_matches_fp64(bias_mode):
+    torch.manual_seed(71)
+    rank, d = 64, 128
+    router = IDLRBlock(rank, 4, query=IDLRRoute(gain="scalar", bias=bias_mode != "absent"))
+    with torch.no_grad():
+        router.query_gain.copy_(torch.tensor([[0.], [1.], [-.75], [.01]]))
+        if bias_mode == "zero":
+            router.query_bias.zero_()
+    z = torch.randn(64, d, dtype=torch.bfloat16)
+    actual = router._query_features(z)
+    cotangent = torch.randn_like(actual)
+    observed, = torch.autograd.grad(actual, router.query_gain, cotangent)
+
+    a = router.query_gain.detach().double().requires_grad_()
+    x = z[:, -2*rank:-rank].double() * a[:, None, :]
+    if router.query_bias is not None:
+        x = x + router.query_bias.detach().double()[:, None, :]
+    expected, = torch.autograd.grad(F.rms_norm(x, (rank,), eps=router.eps), a, cotangent.double())
+    torch.testing.assert_close(observed.double(), expected, atol=2e-7, rtol=.002)
+
+
+@pytest.mark.parametrize("mode", ["block", "full"])
+@pytest.mark.parametrize("source", ["boundary", "latest", "value", "static"])
+def test_source_lists_preserve_history_and_gradients(device, mode, source):
+    from attnres import IDLRState
+
+    torch.manual_seed(15943)
+    width = 32
+    router = IDLRBlock(8, 4, query=IDLRRoute(source, gain="vector"),
+                       key=IDLRRoute(gain="scalar", project_from=width), scale=.2).to(device)
+    with torch.no_grad():
+        if router.query_gain is not None:
+            router.query_gain.normal_()
+    first, second, boundary = [
+        torch.randn(3, width, device=device, dtype=torch.bfloat16).requires_grad_() for _ in range(3)
+    ]
+    assert IDLRState.from_embedding(first, storage="list").history[0] is first
+    values = [first, second, first]
+    offsets = torch.randn(4, 3, width, device=device, dtype=torch.bfloat16)
+    writers = tuple(lambda x, i=i: .125*x + offsets[i] for i in range(4))
+    expected = router.step(IDLRState(torch.stack(values), boundary), writers,
+                           history_mode=mode, strategy="direct")
+    actual = router.step(IDLRState(values, boundary), writers,
+                         history_mode=mode, strategy="direct")
+    assert isinstance(actual.history, tuple) and all(x is y for x, y in zip(values, actual.history))
+    leaves = [first, second, boundary, *router.parameters()]
+    grads = []
+    for history, last in ((expected.history, expected.boundary_write),
+                          (torch.stack(actual.history), actual.boundary_write)):
+        torch.testing.assert_close(history, expected.history, atol=.012, rtol=.015)
+        grads.append(torch.autograd.grad((history, last), leaves,
+                                         (torch.ones_like(history), torch.ones_like(last)), allow_unused=True))
+    for a, b in zip(*grads):
+        if a is None or b is None:
+            assert a is b
+        else:
+            torch.testing.assert_close(a, b, atol=.035, rtol=.04)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA group prefix kernel")
+@pytest.mark.parametrize("tokens", [1, 64])
+@pytest.mark.parametrize("mode", ["block", "full"])
+def test_two_phase_source_list(tokens, mode):
+    torch.manual_seed(4933)
+    rng = dict(device="cuda", dtype=torch.bfloat16)
+    values = [torch.randn(tokens, 128, **rng) for _ in range(3)]
+    router = IDLRBlock(32, 4, vector_gain=True, vector_key_gain=True, scale=.125).cuda().eval()
+    with torch.inference_mode():
+        router.query_gain.normal_(0., .1)
+        args = (values[-1], (torch.tanh,)*4)
+        packed, end = router(torch.stack(values), *args, history_mode=mode, strategy="two_phase")
+        def run(seq):
+            return router(seq, *args, history_mode=mode, strategy="two_phase")
+        fn = torch.compile(run, fullgraph=True) if tokens == 1 else run
+        seq, last = fn(tuple(values))
+        assert all(x is y for x, y in zip(values, seq))
+        torch.testing.assert_close(torch.stack(seq), packed, atol=.01, rtol=.02)
+        torch.testing.assert_close(last, end, atol=.01, rtol=.02)
