@@ -61,3 +61,14 @@ Each block takes eight separately allocated history sources at width 1,024 and r
 | 8 | 256 | 212.85 | 178.36 | 178.06 |
 
 [Source-list inference samples and accuracy checks](inference.json) · [Packed inference and fixed-write FP64 replay](../../validation/performance_sources/idlr-installed-inference.json.gz)
+
+## Eight-read follow-up
+
+A candidate build, `2.1.0+idlr.11`, combined the two history-gradient reductions
+at eight reads. Against the equal-rank static kernel, the candidate used
+16.353 ms per complete device update compared with 16.469 ms for v2.1.0 over
+30 pairs. The paired change was −0.73% (95% interval −0.80% to −0.68%).
+A separate experiment compared three arms over 180 interleaved updates. Its
+model gradient checks passed and the profiler counted six history reductions
+across the model, down from twelve in .9. The earlier sections report the
+.9 build shipped on this revision. [Paired samples, model gradients and profiler counts](history_reduction.json.gz)
