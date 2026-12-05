@@ -1,0 +1,28 @@
+{
+  "wheel_sha256": "9a80c87792f3bd20e4c0754cfe5b66c7982a7e4f9ba24f37a08def221201c8ff",
+  "runtime_sha256": "0920985d2b8097584ca6a48e7c4fca1632132228d941ad12e53893fef43853d6",
+  "version": "2.1.0+idlr.11",
+  "label": "source-list-fp64",
+  "args": [
+    "-q",
+    "-c",
+    "/tmp/fast-attnres-frontier-20261205-h100-r2/outputs/opt/release11/checkout/pyproject.toml",
+    "-o",
+    "pythonpath=",
+    "--junitxml",
+    "/tmp/fast-attnres-frontier-20261205-h100-r2/outputs/opt/release11/evidence/9a80c87792f3bd20e4c0754cfe5b66c7982a7e4f9ba24f37a08def221201c8ff/source-list-fp64.xml",
+    "/tmp/fast-attnres-frontier-20261205-h100-r2/outputs/opt/release11/checkout/tests/test_idlr_source_training.py::test_real_shape_history_gradients"
+  ],
+  "pytest_status": 0,
+  "summary": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "9",
+    "time": "71.008",
+    "timestamp": "2026-12-05T14:31:13.074713+00:00",
+    "hostname": "job-aab59b57-a166-471c-85de-dbd72e63406f-worker-0"
+  },
+  "junit_sha256": "b7d95035baf13ae2162aff67fb6496b603ad42a643cef2af890c4e5edaa98361"
+}

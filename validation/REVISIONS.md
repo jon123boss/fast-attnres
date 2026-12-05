@@ -1,5 +1,7 @@
 # Evaluator revisions
 
+The .11 wheel combines the eight source-list history gradients in one reduction. The training oracle, nine source-list gradient tests and optional-transform matrix ran on .11. The four inference measurements retain the .9 wheel identity. The verifier checks that the inference runtime matches that measured build.
+
 IDLR 2.1.0+idlr.9 was built from `882a7a219476`. Its installed-wheel oracle and optional-term matrix passed, including the normalized scalar-gain derivative. The compressed oracle preserves the uncompressed measurement digest. The .7 proof is retained at `e45f20f`.
 
 2026-12-05: IDLR .7 qualifies independent public query and key routes and

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Add `IDLRBlock`, `IDLRRoute` and `IDLRState` for input-dependent low-rank
+  reads from packed histories or native source lists. Gain, bias, RMS
+  normalization and projection are configurable on each side.
+- Fuse four- and eight-read training at supported H100 shapes and batch the
+  historical reads for two-phase inference with boundary or static queries.
+  [H100 measurements](results/idlr_h100/README.md) include full optimizer
+  updates, the legacy source-list operator and inference.
+
 ## 2.1.0 — 2026-10-09
 
 - Add opt-in dense `attnres_multi` and token-selected `attnres_selected` reads,

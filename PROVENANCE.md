@@ -1,42 +1,47 @@
 # Provenance
 
-The installed `2.1.0+idlr.9` H100 wheel passed 10 FP64 training geometries,
-96 output checks and 3,018 gradient checks. Its SHA-256 is
-`ebcad4a58657712010d057255e0ddb673411d712e3108f339f138830e95b6ed5`. The [receipt](validation/idlr-measured.json) binds
-the installed package to the [full oracle](validation/performance_sources/idlr-installed-oracle.json.gz)
-by the SHA-256 of its uncompressed JSON.
+## Installed .11 training
 
-The wheel can be rebuilt from [commit 8ee7b3a](https://github.com/jon123boss/fast-attnres/tree/8ee7b3a9f9baa2b6cdd1536a5f70abe599b0fbb2).
-The public commit and the build receipt's development commit have the same Git tree.
-The build used setuptools 84.2.1, wheel 0.48.0, pip 23.2.1 and
-`SOURCE_DATE_EPOCH=1796428800`. With those tools installed, run
+The H100 ran `2.1.0+idlr.11` with wheel SHA-256
+`9a80c87792f3bd20e4c0754cfe5b66c7982a7e4f9ba24f37a08def221201c8ff`. Its ten FP64 training geometries
+passed 96 output checks and 3,018 gradient checks. The installed
+wheel also passed nine native source-list gradient cases and 26 combinations of
+optional transforms, including the normalized scalar-gain derivative.
+[Wheel receipt](validation/idlr-measured.json) · [FP64 training results](validation/performance_sources/idlr-installed-oracle.json.gz) · [Source-list gradient checks](validation/performance_sources/idlr-source-list-fp64.json) · [Optional-transform checks](validation/performance_sources/idlr-optional-terms.json.gz)
+
+For the equal-rank, eight-read 24-layer model, the complete training step was
+16.353 ms versus 16.469 ms for static v2.1.0. The .11 block-4 full-width
+benchmark had started when access to the worker was interrupted. Its timing
+and the rest of that queue remain unverified. The performance report identifies
+the installed build for every comparison. [Measured H100 comparisons](results/idlr_h100/README.md)
+
+The archived wheel was independently rebuilt byte-for-byte from the
+[public source tree](https://github.com/jon123boss/fast-attnres/tree/ce26a42c54923528c1699dc02b5a2708bd6e2d0f) with setuptools 84.2.1, wheel 0.48.0,
+pip 23.2.1 and `SOURCE_DATE_EPOCH=1796428800`. With those tools installed, run
 `SOURCE_DATE_EPOCH=1796428800 python -m pip wheel --no-deps --no-build-isolation .`
-from a clean checkout of that commit.
+in that checkout. Run `python scripts/verify_idlr_release.py --wheel PATH` in
+the current checkout to verify the wheel and its recorded measurements.
 
-The [optional-term probe](validation/performance_sources/idlr-optional-terms.json.gz)
-passed 26 cases at S8, N2048, D1024 and R256, including B8 with a
-normalized scalar key gain and disabled bias. The [previous .7 probe](validation/performance_sources/idlr7-optional-terms.json.gz)
-records the scalar-gradient error in that release.
+## Inference and legacy evidence
 
-A randomized source-list stress test crossed its scalar query-gain error
-criterion in five eight-replay batches through 1,146,880 replays. On the
-saved inputs, terms with summed absolute magnitude 719 to 974 cancelled.
-The scalar gradients differed from independent FP64 replay by 1.26e-6 to
-9.76e-6. CPU FP32 autograd also showed cancellation. Direct public-block
-replay of the first three inputs gave errors of 1.26e-6 to 9.87e-6.
+The saved inference runs used `2.1.0+idlr.9`, SHA-256
+`ebcad4a58657712010d057255e0ddb673411d712e3108f339f138830e95b6ed5`.
+The .11 runtime changes the training history-gradient reduction and the
+version literal. The inference dispatcher, two-phase kernels and legacy
+operators retain their measured bytes. Four packed inference cases passed
+fixed-write FP64 replay on .9. Independently evolving nonlinear trajectories
+had 26 read elements above the live pointwise bound. Native source-list
+inference timings and the 49-source legacy operator timing also come from .9.
+[Packed inference evidence](validation/performance_sources/idlr-installed-inference.json.gz) · [Historical .9 qualification](https://github.com/jon123boss/fast-attnres/tree/f7ae5dea3c165e767e66536e3e6e9802a339dcd3/validation)
 
-The [installed inference checks](validation/performance_sources/idlr-installed-inference.json.gz)
-cover B4 and B8 at N1 and N256 with eight history sources, width 1024 and rank 64.
-Fixed-write FP64 replay passed for both trajectories at all four geometries.
-On the independently evolving nonlinear trajectories, 26 read elements
-exceeded the live pointwise comparison bound.
+In the .9 randomized source-list stress test, five eight-replay batches crossed
+the scalar query-gain criterion through 1,146,880 replays. The saved inputs
+showed cancellation and absolute errors up to 9.76e-6. The public direct
+block reached 9.87e-6 on the first three fixtures. [Prior numerical report](https://github.com/jon123boss/fast-attnres/blob/f7ae5dea3c165e767e66536e3e6e9802a339dcd3/PROVENANCE.md)
 
-Run `python scripts/verify_idlr_release.py --wheel PATH` to verify the measured
-archive and `python scripts/verify_final_release.py` to include the historical
-v2.1.0 audit. The active verifier also checks the
-[.4 legacy H100 result](validation/performance_sources/idlr4-legacy-h100.json.gz).
-Earlier measured IDLR releases are available at `e45f20f` (.7), `9a763f4` (.6),
-`e7c8721` (.5), `00f6bfc` (.4) and `bb89294` (.3).
+Run `python scripts/verify_final_release.py` to include the historical v2.1.0
+audit. The retained .4 H100 receipt binds the legacy full-rank operator to
+its measured source. [Legacy operator proof](validation/performance_sources/idlr4-legacy-h100.json.gz)
 
 Version 2.1.0 adds opt-in multi-query reads to the unchanged single-query
 implementation from 2.0.1. The release auditor checks every runtime file against

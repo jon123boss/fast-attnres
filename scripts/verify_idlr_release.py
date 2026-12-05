@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import json
 import re
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -26,6 +27,20 @@ ORACLE = "validation/performance_sources/idlr-installed-oracle.json.gz"
 ORACLE_SOURCE = "validation/performance_sources/idlr-oracle.py.gz"
 INFERENCE = "validation/performance_sources/idlr-installed-inference.json.gz"
 OPTIONAL_TERMS = "validation/performance_sources/idlr-optional-terms.json.gz"
+SOURCE_LIST = "validation/performance_sources/idlr-source-list-fp64.json"
+SOURCE_LIST_XML = "validation/performance_sources/idlr-source-list-fp64.xml"
+HISTORICAL_SITE = "idlr-wheel9"
+HISTORICAL_INFERENCE = {
+    "kind": "historical_identical_inference_code",
+    "version": "2.1.0+idlr.9",
+    "installed_site": HISTORICAL_SITE,
+    "build_commit": "882a7a2194766ac518568b85649794a8696b6d4f",
+    "wheel_sha256": "ebcad4a58657712010d057255e0ddb673411d712e3108f339f138830e95b6ed5",
+    "runtime_sha256": "2f055bd23d04b2d66234e6bd4f2efb7eb2c50a3454f4c4f80e8c40a5ed262fb7",
+    "archive_sha256": "03f8cdc6f57a8bc38c33aee7e525df1e8abfae6a12fe01a5a7ea9ecc2a497dda",
+    "json_sha256": "884c8e4a67563e9447d564619fa4323ccf51df0e160071dca5278559b99a4c7f",
+}
+
 
 
 def require(condition, reason):
@@ -195,19 +210,23 @@ def verify_legacy_lineage(root, files):
     return digest(raw)
 
 
-def verify_inference(root, receipt):
+def verify_inference(root, receipt, *, site=SITE):
     raw = gzip.decompress((root / INFERENCE).read_bytes())
     evidence = json.loads(raw)
     cases = evidence["cases"]
     sources = {Path(k).name:digest(v.encode()) for k,v in evidence["sources"].items()}
     require(set(cases) == {f"b{b}n{n}" for b in (4, 8) for n in (1, 256)},
             "incomplete installed inference matrix")
+    if site == SITE:
+        require(sources.get("installed.py") == "9d6f24456476c6ce08863e619b581eab6ed0a97563ae1edf358bf61ae3257521",
+                "inference harness was not run against the current wheel")
     for case, row in cases.items():
         b, n = map(int, case[1:].split("n"))
         args = row["arguments"]
         require(row["passed"] and row["wheel_sha256"] == receipt["wheel_sha256"]
-                and row["runtime_sha256"] == receipt["runtime_sha256"] and row["installed_site"] == SITE
+                and row["runtime_sha256"] == receipt["runtime_sha256"] and row["installed_site"] == site
                 and row["source"] == digest((root/"src/attnres/idlr.py").read_bytes())
+                and Path(args["output"]).name == f"train3-v{site.removeprefix('idlr-wheel')}-inference-{b}-{n}-{receipt['wheel_sha256']}.json"
                 and [int(args[k]) for k in ("reads","sources","width","rank","tokens","batch","groups","seed")]
                 == [b,8,1024,64,n,1,1,19757] and args["training"] == "False",
                 f"{case}: inference measurement identity differs")
@@ -252,6 +271,49 @@ def verify_inference(root, receipt):
     return digest(raw)
 
 
+def verify_historical_inference_runtime(root, *, historical_wheel=None):
+    """Reconstruct the measured .9 inventory from the entire checked-out package."""
+    files = verify_source(root)
+    init = "attnres/__init__.py"
+    current = (root/"src"/init).read_bytes()
+    line = f'__version__ = "{VERSION}"'.encode()
+    require(current.splitlines().count(line) == 1, "unexpected package version declaration")
+    old_version = HISTORICAL_INFERENCE["version"]
+    files[init] = digest(current.replace(line, f'__version__ = "{old_version}"'.encode(), 1))
+    # IDLRBlock imports this module only for compiled training with gradients enabled.
+    files["attnres/_kernels/idlr_block_training.py"] = "19b41c95eec9caba7dd24b2abc7b1fec2148663605ea9920c5ccef408ed10eb8"
+    require(digest(json.dumps(files, sort_keys=True).encode()) == HISTORICAL_INFERENCE["runtime_sha256"],
+            "inference files differ from the measured .9 runtime")
+    if historical_wheel is not None:
+        require(digest(Path(historical_wheel).read_bytes()) == HISTORICAL_INFERENCE["wheel_sha256"],
+                "historical .9 wheel archive differs")
+        with zipfile.ZipFile(historical_wheel) as archive:
+            observed = {p: digest(archive.read(p)) for p in archive.namelist() if p.startswith("attnres/")}
+        require(observed == files, "historical .9 wheel package inventory differs")
+
+
+def verify_source_list(root, receipt):
+    raw = (root/SOURCE_LIST).read_bytes()
+    report = json.loads(raw)
+    xml = (root/SOURCE_LIST_XML).read_bytes()
+    require(all(report[k] == receipt[k] for k in ("version", "wheel_sha256", "runtime_sha256"))
+            and report["label"] == "source-list-fp64" and report["pytest_status"] == 0
+            and report["junit_sha256"] == digest(xml), "source-list installed-wheel evidence differs")
+    suites = ET.fromstring(xml).findall("testsuite")
+    require(len(suites) == 1 and suites[0].attrib == report["summary"], "source-list suite summary differs")
+    suite = suites[0]
+    expected = {"4-8-False-True", "4-1-False-True", "4-4-True-True", "4-8-True-False",
+                "4-12-False-True", "eight-separate", "eight-singleton", "eight-repeat", "eight-unnormalized"}
+    cases = suite.findall("testcase")
+    require(all(suite.get(k) == "0" for k in ("errors", "failures", "skipped"))
+            and suite.get("tests") == str(len(cases)) == str(len(expected))
+            and all(c.get("classname") == "tests.test_idlr_source_training"
+                    and all(c.find(k) is None for k in ("failure", "error", "skipped")) for c in cases)
+            and {c.get("name") for c in cases} == {f"test_real_shape_history_gradients[{k}]" for k in expected},
+            "missing or failing source-list gradient case")
+    return {"passed": len(cases), "receipt_sha256": digest(raw), "junit_sha256": digest(xml)}
+
+
 def verify_optional_terms(root, receipt):
     """Verify the extended matrix, including the normalized scalar-gain edge."""
     raw = gzip.decompress((root / OPTIONAL_TERMS).read_bytes())
@@ -283,15 +345,31 @@ def verify_optional_terms(root, receipt):
 
 
 
-def verify_sealed_measurement(root, oracle=None, *, wheel_file=None):
+def verify_sealed_measurement(root, oracle=None, *, wheel_file=None, historical_wheel=None):
     receipt = verify_installed_oracle(root, oracle, wheel_file=wheel_file)
-    receipt["inference_sha256"] = verify_inference(root, receipt)
-    receipt["optional_terms"] = verify_optional_terms(root, receipt)
     path = root / RECEIPT
     frozen = json.loads((root / "validation/frozen.json").read_bytes())
     require(path.is_file() and digest(path.read_bytes()) == frozen.get(RECEIPT),
             "installed IDLR evidence receipt has not been sealed")
-    require(receipt == json.loads(path.read_bytes()), "installed IDLR evidence receipt differs")
+    sealed = json.loads(path.read_bytes())
+    kind = sealed["inference"]["kind"]
+    if kind == "historical_identical_inference_code":
+        verify_historical_inference_runtime(root, historical_wheel=historical_wheel)
+        sha = verify_inference(root, HISTORICAL_INFERENCE, site=HISTORICAL_SITE)
+        require(digest((root/INFERENCE).read_bytes()) == HISTORICAL_INFERENCE["archive_sha256"]
+                and sha == HISTORICAL_INFERENCE["json_sha256"], "historical .9 inference archive differs")
+        receipt["inference"] = HISTORICAL_INFERENCE.copy()
+    else:
+        require(kind == "current_wheel", "unknown inference evidence kind")
+        sha = verify_inference(root, receipt)
+        receipt["inference"] = {"kind": kind, "version": VERSION, "installed_site": SITE,
+                                "wheel_sha256": receipt["wheel_sha256"], "runtime_sha256": receipt["runtime_sha256"]}
+    receipt["inference_sha256"] = sha
+    receipt["optional_terms"] = verify_optional_terms(root, receipt)
+    receipt["source_list_fp64"] = verify_source_list(root, receipt)
+    require(receipt == sealed, "installed IDLR evidence receipt differs")
+    for name in (INFERENCE, OPTIONAL_TERMS, SOURCE_LIST, SOURCE_LIST_XML):
+        require(digest((root/name).read_bytes()) == frozen.get(name), f"frozen measurement differs: {name}")
     archive = root / ORACLE
     require(digest(archive.read_bytes()) == frozen.get(ORACLE)
             and digest(read_oracle(archive)) == receipt["oracle_sha256"]
@@ -308,5 +386,7 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--oracle", type=Path, help="Raw installed-wheel oracle JSON, plain or gzip")
     parser.add_argument("--wheel", type=Path, help="Also verify the exact measured wheel archive bytes")
+    parser.add_argument("--historical-wheel", type=Path, help="Check the historical .9 inference wheel against its measured inventory")
     args = parser.parse_args()
-    print(json.dumps(verify_sealed_measurement(args.root, args.oracle, wheel_file=args.wheel), indent=2))
+    print(json.dumps(verify_sealed_measurement(args.root, args.oracle, wheel_file=args.wheel,
+                                               historical_wheel=args.historical_wheel), indent=2))

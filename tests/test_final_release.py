@@ -117,7 +117,8 @@ def test_installed_inference_rejects_wrong_dispatch_or_replay(tmp_path, mutation
     path.parent.mkdir(parents=True)
     path.write_bytes(gzip.compress(json.dumps(evidence).encode()))
     with pytest.raises(ValueError, match="b8n256"):
-        verify_inference(tmp_path, json.loads((root / RECEIPT).read_bytes()))
+        identity = json.loads((root / RECEIPT).read_bytes())["inference"]
+        verify_inference(tmp_path, identity, site=identity["installed_site"])
 
 
 def test_extended_optional_term_receipt_rejects_scalar_gain_miss(tmp_path):
@@ -167,3 +168,50 @@ def test_refined_idlr_retains_v210_operator_bytes():
     files["attnres/_kernels/fixed_tail_sources.py"] = "0" * 64
     with pytest.raises(ValueError, match="shipped v2.1.0 operator"):
         verify_legacy_lineage(root, files)
+
+
+def test_historical_inference_cannot_be_claimed_as_a_current_wheel_run():
+    import json
+    from scripts.verify_idlr_release import RECEIPT, verify_inference
+
+    root = Path(__file__).resolve().parents[1]
+    receipt = json.loads((root / RECEIPT).read_bytes())
+    if receipt["inference"]["kind"] == "historical_identical_inference_code":
+        with pytest.raises(ValueError, match="current wheel|identity differs"):
+            verify_inference(root, receipt)
+
+
+@pytest.mark.parametrize("module", ["_kernels/idlr_group_inference.py", "__init__.py"])
+def test_historical_inference_rejects_refrozen_code_drift(tmp_path, module):
+    import json
+    from scripts.verify_idlr_release import digest, verify_historical_inference_runtime
+
+    root = Path(__file__).resolve().parents[1]
+    shutil.copytree(root / "src/attnres", tmp_path / "src/attnres", ignore=shutil.ignore_patterns("__pycache__"))
+    relative = "src/attnres/" + module
+    path = tmp_path / relative
+    path.write_bytes(path.read_bytes() + b"\n# drift\n")
+    frozen = json.loads((root / "validation/frozen.json").read_bytes())
+    frozen[relative] = digest(path.read_bytes())
+    (tmp_path / "validation").mkdir()
+    (tmp_path / "validation/frozen.json").write_text(json.dumps(frozen))
+    with pytest.raises(ValueError, match="measured .9 runtime"):
+        verify_historical_inference_runtime(tmp_path)
+
+
+def test_installed_source_list_rejects_skipped_gradient_case(tmp_path):
+    import json
+    import xml.etree.ElementTree as ET
+    from scripts.verify_idlr_release import RECEIPT, SOURCE_LIST, SOURCE_LIST_XML, digest, verify_source_list
+
+    root = Path(__file__).resolve().parents[1]
+    xml = ET.fromstring((root / SOURCE_LIST_XML).read_bytes())
+    ET.SubElement(xml.find(".//testcase"), "skipped")
+    raw = ET.tostring(xml)
+    report = json.loads((root / SOURCE_LIST).read_bytes())
+    report["junit_sha256"] = digest(raw)
+    (tmp_path / SOURCE_LIST).parent.mkdir(parents=True)
+    (tmp_path / SOURCE_LIST).write_text(json.dumps(report))
+    (tmp_path / SOURCE_LIST_XML).write_bytes(raw)
+    with pytest.raises(ValueError, match="missing or failing source-list"):
+        verify_source_list(tmp_path, json.loads((root / RECEIPT).read_bytes()))
