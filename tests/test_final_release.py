@@ -72,7 +72,7 @@ def test_idlr_freeze_rejects_changed_or_added_runtime(tmp_path):
 def test_installed_idlr_wheel_has_its_own_measured_receipt():
     from scripts.verify_idlr_release import verify_sealed_measurement
     receipt = verify_sealed_measurement(Path(__file__).resolve().parents[1])
-    assert receipt["version"] == "2.1.0+idlr.9" and receipt["passed_cases"] == 10
+    assert receipt["version"] == "2.1.0+idlr.11" and receipt["passed_cases"] == 10
 
 
 @pytest.mark.parametrize("mutation", ["stale_wheel", "missing_adjoint", "unused_history", "group_not_launched"])

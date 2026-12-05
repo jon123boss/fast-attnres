@@ -3,7 +3,7 @@
 ## Install the IDLR build
 
 From this checkout, run `python -m pip install .`. For a prebuilt wheel, run
-`python -m pip install ./fast_attnres-2.1.0+idlr.9-py3-none-any.whl`.
+`python -m pip install ./fast_attnres-2.1.0+idlr.11-py3-none-any.whl`.
 
 The wheel includes the v2.1.0 standard, sliced, multi-query and selected-query kernels.
 It adds block IDLR-AttnRes and the configurable [routing API](docs/dynamic_routing.md).
@@ -73,9 +73,11 @@ boundary, latest-write and value-summary queries.
 
 Training uses direct reads. Compile the model with `torch.compile(model)` to
 use the fused H100 block training kernel at supported four- and eight-read sizes.
-For a boundary query at 2,048 tokens, width 1,024 and rank 256, the native
-source-list kernel combines history gradients across four reads per reduction.
-An eight-read block uses two reductions. This path handles up to 12 completed sources. For inference, call `model.eval()` and enter
+With boundary or static queries, 2,048 tokens, width 1,024, rank 256 and up to
+12 completed contiguous sources, the native source-list kernel uses one history
+gradient reduction per four- or eight-read group.
+
+For inference, call `model.eval()` and enter
 `torch.inference_mode()`. The default `strategy="auto"` selects
 between direct and two-phase reads. Use `"two_phase"` to batch the historical
 reads and merge local writes as they become available, or `"direct"` to
