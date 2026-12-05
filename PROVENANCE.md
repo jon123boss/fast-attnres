@@ -9,11 +9,7 @@ wheel also passed nine native source-list gradient cases and 26 combinations of
 optional transforms, including the normalized scalar-gain derivative.
 [Wheel receipt](validation/idlr-measured.json) · [FP64 training results](validation/performance_sources/idlr-installed-oracle.json.gz) · [Source-list gradient checks](validation/performance_sources/idlr-source-list-fp64.json) · [Optional-transform checks](validation/performance_sources/idlr-optional-terms.json.gz)
 
-For the equal-rank, eight-read 24-layer model, the complete training step was
-16.353 ms versus 16.469 ms for static v2.1.0. The .11 block-4 full-width
-benchmark had started when access to the worker was interrupted. Its timing
-and the rest of that queue remain unverified. The performance report identifies
-the installed build for every comparison. [Measured H100 comparisons](results/idlr_h100/README.md)
+The release benchmark measures the same legacy 49-source operation against v2.1.0 and compares rank-256 IDLR with the optimized full-width operator in the four- and eight-read 24-layer model. The `.11` wheel supplies the measured runtime. Version 2.2.0 uses those runtime bytes with the package version updated. [H100 speed evidence](results/idlr_h100/release_speed.json)
 
 The archived wheel was independently rebuilt byte-for-byte from the
 [public source tree](https://github.com/jon123boss/fast-attnres/tree/ce26a42c54923528c1699dc02b5a2708bd6e2d0f) with setuptools 84.2.1, wheel 0.48.0,

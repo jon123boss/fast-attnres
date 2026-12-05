@@ -1,5 +1,19 @@
 # IDLR training and inference on H100
 
+## Fast-AttnRes 2.2.0 release measurements
+
+All comparisons ran on one NVIDIA H100 SXM 80 GB using the installed `.11` wheel. Version 2.2.0 changes the package version literal in the measured runtime. Both full-model arms use the same 24-layer architecture around the router, 2,048 tokens per update and fused AdamW.
+
+| Workload | Control | Optimized | Paired latency change, 95% interval |
+|---|---:|---:|---:|
+| Legacy operator, default launches | 250.12 µs | 240.28 µs | -3.89% [-3.94%, -3.83%] |
+| Legacy operator, matched launches | 248.72 µs | 239.30 µs | -3.80% [-3.85%, -3.75%] |
+| Four reads, rank-256 IDLR vs optimized full-width | 18.080 ms | 17.532 ms | -3.03% [-3.06%, -3.01%] |
+| Eight reads, rank-256 IDLR vs optimized full-width | 17.083 ms | 16.788 ms | -1.76% [-1.79%, -1.73%] |
+
+The legacy test changes the shared inputs, verifies outputs and gradients against an independent FP64 reference and checks steady-state replay. The model benchmark restores all trainable parameters and optimizer state before each update.
+[Raw samples and workload metadata](release_speed.json)
+
 ## Installed .11 training
 
 Both models use 24 layers, BF16 writers, width 1,024, 16 attention heads, QK normalization, RoPE, and a 2,816-wide SwiGLU. Each update processes two 1,024-token sequences and uses an untied 32,768-token vocabulary, cross-entropy and fused AdamW. The source tuple feeds the original v2.1.0 kernel directly. Both models use the same static full-width terminal read before the LM head.
@@ -39,8 +53,7 @@ The three-arm source benchmark used identical rank-256 block geometry and the sa
 
 The following timings came from the installed .9 wheel on the same H100.
 The exact .11 wheel has a measured rank-matched eight-read update above.
-Repeat full-width comparisons, four-read training latency, key-only and joint
-affine overhead, legacy timing and inference timing on .11 are unverified.
+The release measurements above cover both block sizes and the legacy operator. The key-only and joint affine overhead figures and inference timings below come from .9.
 
 | Reads | Training control | Control update | Affine IDLR .9 update | Paired change |
 |---:|---|---:|---:|---:|

@@ -985,10 +985,13 @@ def build_release(
                 if path.is_file()
             )
         if final and verify_evidence:
-            from scripts.verify_idlr_release import ORACLE, ORACLE_SOURCE, RECEIPT
+            from scripts.verify_idlr_release import (
+                INFERENCE, OPTIONAL_TERMS, ORACLE, ORACLE_SOURCE, RECEIPT, SOURCE_LIST, SOURCE_LIST_XML,
+            )
             from scripts.verify_idlr_speed import SPEED
             for relative in ("scripts/verify_idlr_release.py", "validation/frozen.json",
                              "validation/frozen-2.1.0.json", ORACLE, ORACLE_SOURCE, RECEIPT,
+                             INFERENCE, OPTIONAL_TERMS, SOURCE_LIST, SOURCE_LIST_XML,
                              "scripts/verify_idlr_speed.py", SPEED, "results/idlr_h100/README.md"):
                 extra_files.append((root / relative, relative))
             audit_path = staging / "release-audit.json"
