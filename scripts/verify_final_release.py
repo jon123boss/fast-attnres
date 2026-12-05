@@ -74,9 +74,43 @@ def extract_evidence(root, destination):
     return destination / "evidence"
 
 
-def verify_candidate_runtime(root, historical):
+def retained_v210_runtime(root, destination):
+    """Restore the exact released runtime from its measured sources and release metadata."""
+    evidence = Path(root) / "results/multiquery_h100"
+    release = json.loads((evidence / "release-qualification.json").read_text())
+    frozen_file = Path(root) / "validation/frozen-2.1.0.json"
+    require(sha256(frozen_file) == "4821a115a373fd4f49b4a8b1730bffd6ef28d06fc2b6bd7a3868e6ebeb0be0e5",
+            "v2.1.0 frozen manifest differs")
+    frozen = json.loads(frozen_file.read_text())
+    for name in ("manifest.json", "release-qualification.json"):
+        require(sha256(evidence / name) == frozen["results/multiquery_h100/" + name],
+                f"v2.1.0 evidence manifest differs: {name}")
+    manifest = json.loads((evidence / "manifest.json").read_text())
+    archive = evidence / "measured-source.tar.gz"
+    require(sha256(archive) == manifest["source_archive_sha256"], "multi-query source hash differs")
+    package = Path(destination)
+    package.mkdir(parents=True, exist_ok=False)
+    with tarfile.open(archive) as stream:
+        for name, digest in release["runtime_files"].items():
+            entry = Path(name)
+            require(not entry.is_absolute() and ".." not in entry.parts, "unsafe release runtime path")
+            data = stream.extractfile("src/attnres/" + name).read()
+            if name == "__init__.py":
+                old = f'__version__ = "{manifest["measured_version"]}"'.encode()
+                new = f'__version__ = "{release["version"]}"'.encode()
+                require(data.splitlines().count(old) == 1, "measured version literal differs")
+                data = data.replace(old, new, 1)
+            require(hashlib.sha256(data).hexdigest() == digest, f"retained runtime differs: {name}")
+            target = package / entry
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+    return package
+
+
+def verify_candidate_runtime(root, historical, *, runtime=None):
     """Bind additive multi-query code to its own measured snapshot."""
     root, historical = Path(root), Path(historical)
+    runtime = root / "src/attnres" if runtime is None else Path(runtime)
     evidence = root / "results/multiquery_h100"
     manifest = json.loads((evidence / "manifest.json").read_text())
     require(manifest["schema"] == "attnres.multiquery_release.v1", "invalid multi-query schema")
@@ -87,7 +121,7 @@ def verify_candidate_runtime(root, historical):
     require(release["status"] == "passed" and release["full_suite"]["failed"] == 0,
             "release qualification did not pass")
     for name, digest in release["runtime_files"].items():
-        require(sha256(root / "src/attnres" / name) == digest,
+        require(sha256(runtime / name) == digest,
                 f"release qualification runtime differs: {name}")
     archive = evidence / "release-qualification.tar.gz"
     require(sha256(archive) == release["archive_sha256"], "release qualification archive differs")
@@ -137,7 +171,7 @@ def verify_candidate_runtime(root, historical):
                 target = measured / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
-        identity = verify_runtime(root / "src/attnres", measured / "src/attnres")
+        identity = verify_runtime(runtime, measured / "src/attnres")
     # Only root exports and version metadata differ in the historical runtime.
     # Their complete new bytes are already bound to the multi-query snapshot above.
     preserved = []
@@ -147,7 +181,7 @@ def verify_candidate_runtime(root, historical):
         relative = path.relative_to(historical)
         if relative.as_posix() in {"__init__.py", "__init__.pyi"}:
             continue
-        require((root / "src/attnres" / relative).read_bytes() == path.read_bytes(),
+        require((runtime / relative).read_bytes() == path.read_bytes(),
                 f"historical single-query runtime differs: {relative}")
         preserved.append(relative.as_posix())
     identity["historical_single_query_files"] = sorted(preserved)
@@ -155,12 +189,16 @@ def verify_candidate_runtime(root, historical):
     return identity
 
 
-def verify_release(root, work):
+def verify_release(root, work, *, historical_only=False, oracle=None):
     root, work = Path(root).resolve(), Path(work).resolve()
     evidence = extract_evidence(root, work)
-    identity = verify_candidate_runtime(root, evidence / "sources/final78/runner/src/attnres")
-    sys.path.insert(0, str(root))
-    from benchmarks.source_identity import package_digest
+    with tempfile.TemporaryDirectory(dir=work) as temporary:
+        released = retained_v210_runtime(root, Path(temporary) / "attnres")
+        identity = verify_candidate_runtime(root, evidence / "sources/final78/runner/src/attnres",
+                                            runtime=released)
+        sys.path.insert(0, str(root))
+        from benchmarks.source_identity import package_digest
+        identity["release_package_sha256"] = package_digest(released)
     manifest = json.loads((root / "results/final_sweep/manifest.json").read_text())
     require(package_digest(evidence / "sources/final78/runner/src/attnres")
             == manifest["candidate_package_sha256"], "measured package identity differs")
@@ -176,8 +214,12 @@ def verify_release(root, work):
         require((root / "results/final_sweep" / name).read_bytes() == (output / name).read_bytes(),
                 f"final evidence does not reproduce: {name}")
     identity["measured_package_sha256"] = manifest["candidate_package_sha256"]
-    identity["release_package_sha256"] = package_digest(root / "src/attnres")
     identity["evidence_archive_sha256"] = manifest["archive_sha256"]
+    identity["version"] = "2.1.0"
+    identity = {"historical_v2_1_0": identity}
+    if not historical_only:
+        from scripts.verify_idlr_release import verify_sealed_measurement
+        identity["idlr"] = verify_sealed_measurement(root, oracle)
     (work / "release-audit.json").write_text(json.dumps(identity, indent=2) + "\n")
     return identity
 
@@ -186,12 +228,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--work", type=Path)
+    parser.add_argument("--historical-only", action="store_true", help="Replay v2.1.0 from its retained runtime")
+    parser.add_argument("--oracle", type=Path, help="Installed IDLR wheel oracle JSON")
     args = parser.parse_args()
     if args.work:
-        result = verify_release(args.root, args.work)
+        result = verify_release(args.root, args.work, historical_only=args.historical_only, oracle=args.oracle)
     else:
         with tempfile.TemporaryDirectory(prefix="final-release-") as temporary:
-            result = verify_release(args.root, Path(temporary))
+            result = verify_release(args.root, Path(temporary), historical_only=args.historical_only, oracle=args.oracle)
     print(json.dumps(result, indent=2))
 
 

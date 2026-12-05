@@ -1,6 +1,8 @@
 from torch import Tensor
 
+from .idlr import IDLRBlock as IDLRBlock, IDLRRoute as IDLRRoute, IDLRState as IDLRState
 from .modules import LearnedQuery as LearnedQuery
+from .routing import RoutingTransform as RoutingTransform, attnres_routed as attnres_routed
 
 __version__: str
 
@@ -36,4 +38,5 @@ def attnres_selected(
 ) -> Tensor: ...
 
 
-__all__ = ["LearnedQuery", "__version__", "attnres", "attnres_multi", "attnres_selected"]
+__all__ = ["IDLRBlock", "IDLRRoute", "IDLRState", "LearnedQuery", "RoutingTransform", "__version__", "attnres", "attnres_multi",
+           "attnres_selected", "attnres_routed"]

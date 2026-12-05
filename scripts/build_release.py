@@ -978,6 +978,10 @@ def build_release(
                 if path.is_file()
             )
         if final and verify_evidence:
+            from scripts.verify_idlr_release import ORACLE, ORACLE_SOURCE, RECEIPT
+            for relative in ("scripts/verify_idlr_release.py", "validation/frozen.json",
+                             "validation/frozen-2.1.0.json", ORACLE, ORACLE_SOURCE, RECEIPT):
+                extra_files.append((root / relative, relative))
             audit_path = staging / "release-audit.json"
             audit_path.write_text(json.dumps(final_audit, indent=2) + "\n")
             extra_files.append((audit_path, "release-audit.json"))

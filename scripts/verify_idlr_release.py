@@ -1,0 +1,284 @@
+"""Verify the .7 checkout against the installed H100 wheel and its FP64 oracle."""
+import argparse
+import base64
+import csv
+from email.parser import BytesParser
+import gzip
+import hashlib
+import json
+import re
+import zipfile
+from pathlib import Path
+
+
+VERSION = "2.1.0+idlr.7"
+CASES = {
+    "b4r64s5": (4, 64, 5), "b8r256s5": (8, 256, 5),
+    "b8r64s5": (8, 64, 5), "b4r256s5": (4, 256, 5),
+    "b4r256s8": (4, 256, 8), "b4r256s12": (4, 256, 12),
+    "b4r64s1": (4, 64, 1), "b8r256s9": (8, 256, 9),
+    "b4r128s9n4096": (4, 128, 9), "b8r128s5n4096": (8, 128, 5),
+}
+RECEIPT = "validation/idlr-measured.json"
+ORACLE = "validation/performance_sources/idlr-installed-oracle.json"
+ORACLE_SOURCE = "validation/performance_sources/idlr-oracle.py.gz"
+INFERENCE = "validation/performance_sources/idlr-installed-inference.json.gz"
+OPTIONAL_TERMS = "validation/performance_sources/idlr7-optional-terms.json.gz"
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def verify_source(root):
+    """Require every package member, including typing files, in the active freeze."""
+    frozen = json.loads((root / "validation/frozen.json").read_bytes())
+    actual = {p.relative_to(root / "src").as_posix(): digest(p.read_bytes())
+              for p in (root / "src/attnres").rglob("*")
+              if p.is_file() and "__pycache__" not in p.parts}
+    expected = {name.removeprefix("src/"): value for name, value in frozen.items()
+                if name.startswith("src/attnres/")}
+    require(actual and actual == expected, "current IDLR runtime differs from its frozen inventory")
+    return actual
+
+
+def verify_archive(root, wheel_file, files):
+    """Check wheel contents and each RECORD entry against the checkout."""
+    prefix = f"fast_attnres-{VERSION}.dist-info/"
+    with zipfile.ZipFile(wheel_file) as wheel:
+        members = wheel.namelist()
+        records = list(csv.reader(wheel.read(prefix+"RECORD").decode().splitlines()))
+        require(len(members) == len(set(members)) == len(records)
+                and {r[0] for r in records} == set(members), "wheel RECORD inventory differs")
+        require({p for p in members if not p.startswith(prefix)} == set(files),
+                "unexpected wheel contents")
+        for name, checksum, size in records:
+            data = wheel.read(name)
+            if name == prefix+"RECORD":
+                require((checksum, size) == ("", ""), "malformed RECORD self-entry")
+                continue
+            encoded = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).decode().rstrip("=")
+            require(checksum == "sha256="+encoded and size == str(len(data)), f"wheel RECORD differs: {name}")
+            if name in files:
+                require(digest(data) == files[name], f"packaged source differs: {name}")
+        for notice in ("LICENSE","NOTICE"):
+            require(wheel.read(prefix+"licenses/"+notice) == (root/notice).read_bytes(), f"wheel {notice} differs")
+        require("fast-attnres-info = attnres.info:main" in wheel.read(prefix+"entry_points.txt").decode().splitlines(),
+                "packaged console entry point differs")
+        meta = BytesParser().parsebytes(wheel.read(prefix+"METADATA"))
+        require(meta["Name"] == "fast-attnres" and meta["Version"] == VERSION
+                and meta.get_payload(decode=True) == (root/"README.md").read_bytes(),
+                "wheel metadata or packaged README differs")
+
+
+def verify_installed_oracle(root, oracle=None, *, wheel_file=None):
+    """Return the evidence receipt after checking the complete installed-wheel matrix."""
+    root = Path(root)
+    path = Path(oracle) if oracle else root / ORACLE
+    require(path.is_file(), f"missing independent installed .7 measurement: {path}")
+    raw = path.read_bytes()
+    report = json.loads(raw)
+    files = verify_source(root)
+    runtime_sha = digest(json.dumps(files, sort_keys=True).encode())
+    legacy_sha = verify_legacy_lineage(root, files)
+    wheel = report["installed_wheel"]
+    require(report["variant"] == "wheel7" and report["site"] == "idlr-wheel7"
+            and report["version"] == wheel["version"] == VERSION
+            and "H100" in report["gpu"], "wrong oracle variant, hardware or package version")
+    require(re.fullmatch(r"[0-9a-f]{64}", wheel["wheel_sha256"]), "malformed wheel archive hash")
+    if wheel_file is not None:
+        require(digest(Path(wheel_file).read_bytes()) == wheel["wheel_sha256"], "wheel archive differs from measurement")
+        verify_archive(root, wheel_file, files)
+    require(wheel["runtime_files"] == files and wheel["runtime_sha256"] == runtime_sha,
+            "installed wheel differs from frozen checkout")
+    require(report["gates"] == [.05, .05, 1e-6, .05] and report["seed"] == 51302,
+            "oracle bounds or fixture seed changed")
+    require(set(report["cases"]) == set(CASES), "incomplete .7 shape matrix")
+    require(report["summary"] == dict(passed=len(CASES), failed=0, error=0, running=0), "incomplete .7 oracle")
+    implementation = {path.removeprefix("attnres/"): sha for path, sha in files.items()
+                      if path == "attnres/idlr.py" or
+                      (Path(path).parent.as_posix() == "attnres/_kernels" and path.endswith(".py"))}
+    implementation_id = digest(json.dumps(implementation, sort_keys=True).encode())
+    require(report["implementation_hashes"].get(implementation_id) == implementation,
+            "measured implementation hashes differ")
+    require(re.fullmatch(r"[0-9a-f]{64}", report["harness"]), "invalid oracle source hash")
+    for name, (reads, rank, sources) in CASES.items():
+        row = report["cases"][name]
+        large = name.endswith("n4096")
+        scalar = name in ("b4r64s1", "b8r256s9")
+        tied_bias = name == "b8r256s9"
+        shape = [4096 if large else 2048, 1536 if large else 1024, rank, sources, reads]
+        require(row["status"] == "passed" and row["shape"] == shape
+                and row["config"] == [reads, rank, sources, scalar, scalar, tied_bias]
+                and row["harness"] == report["harness"] and row["sources"] == implementation_id
+                and row["wheel_sha256"] == wheel["wheel_sha256"]
+                and row["wheel_runtime_sha256"] == runtime_sha, f"{name}: case provenance differs")
+        names = {f"read{i}" for i in range(reads)}
+        outputs = row["outputs"]
+        require(set(outputs) == names | {"history_out", "last_write"} and
+                all(v["passed"] is True for v in outputs.values()) and
+                all(outputs[k]["bitwise_expected"] is True for k in ("history_out", "last_write")),
+                f"{name}: missing or failing outputs")
+        probes = row["probes"]
+        edges = sources + int(sources > 1) + reads + (1 if scalar else reads) + (1 if tied_bias else reads) + 2
+        expected_probes = names | {"full", "reads_only", "history_only", "explicit_zeros",
+                                   "partial_only", "last_read_plus_partial"}
+        grouped = name in ("b4r256s8", "b4r256s12")
+        if grouped or name in ("b4r256s5", "b8r256s5"):
+            counts = row.get("compiled_backward", {}).get("launches", {})
+            expected = {"_history_backward": int(grouped), "_backward": reads}
+            require(row.get("compiled_backward", {}).get("passed") is True and
+                    all(counts.get(k, 0) == v for k,v in expected.items()),
+                    f"{name}: compiled backward dispatch differs")
+        if large or grouped:
+            discarded = row.get("discarded_state_outputs", {})
+            require(set(discarded) == names and all(v["passed"] is True for v in discarded.values()),
+                    f"{name}: missing or failing discarded-state outputs")
+            expected_probes.add("compiled_discard_state")
+        require(set(probes) == expected_probes and
+                all(p["checked"] == edges and p["missing"] == 0 and p["failures"] == {}
+                    for p in probes.values()), f"{name}: missing or failing adjoints")
+    return {"version": VERSION, "gpu": report["gpu"], "wheel_sha256": wheel["wheel_sha256"], "oracle_sha256": digest(raw),
+            "oracle_harness_sha256": report["harness"], "runtime_sha256": runtime_sha,
+            "passed_cases": len(CASES), "legacy_v4_proof_sha256": legacy_sha}
+
+
+def verify_legacy_lineage(root, files):
+    """Bind the unchanged legacy operators to the retained .4 measurement."""
+    frozen = json.loads((root / "validation/frozen.json").read_bytes())
+    # The .6 wheel measured at 9a763f4 supplies the legacy operator inventory.
+    changed = {"attnres/__init__.py", "attnres/__init__.pyi", "attnres/idlr.py",
+               "attnres/_kernels/idlr_block_training.py"}
+    preserved = {k: v for k, v in files.items() if k not in changed}
+    require(digest(json.dumps(preserved, sort_keys=True).encode()) ==
+            "b5155a9f9eb1094aca70af8b37aa6ec88f00b8949a421314d3ce386ad6df3794",
+            "package outside the .7 public API and block trainer differs from .6")
+    path = "validation/performance_sources/idlr4-legacy-h100.json.gz"
+    archive = (root / path).read_bytes()
+    require(digest(archive) == frozen[path],
+            "historical .4 legacy proof differs")
+    raw = gzip.decompress(archive)
+    legacy = json.loads(raw)
+    require(legacy["workload"]["name"] == "single_full_list" and legacy["status"] == "measured"
+            and legacy["fixture_restored"] and legacy["changed_input_and_repeatability_passed"]
+            and legacy["source_sha256"]["patch"] == files["attnres/_kernels/fla_full_sources.py"],
+            "historical .4 legacy proof does not bind the shipped operator")
+    return digest(raw)
+
+
+def verify_inference(root, receipt):
+    raw = gzip.decompress((root / INFERENCE).read_bytes())
+    evidence = json.loads(raw)
+    cases = evidence["cases"]
+    sources = {Path(k).name:digest(v.encode()) for k,v in evidence["sources"].items()}
+    require(set(cases) == {f"b{b}n{n}" for b in (4, 8) for n in (1, 256)},
+            "incomplete installed inference matrix")
+    for case, row in cases.items():
+        b, n = map(int, case[1:].split("n"))
+        args = row["arguments"]
+        require(row["passed"] and row["wheel_sha256"] == receipt["wheel_sha256"]
+                and row["runtime_sha256"] == receipt["runtime_sha256"] and row["installed_site"] == "idlr-wheel7"
+                and row["source"] == digest((root/"src/attnres/idlr.py").read_bytes())
+                and [int(args[k]) for k in ("reads","sources","width","rank","tokens","batch","groups","seed")]
+                == [b,8,1024,64,n,1,1,19757] and args["training"] == "False",
+                f"{case}: inference measurement identity differs")
+        expected_sources = ("installed.py", "public_step.py", "check.py", "replay.py", "windows.py")
+        require(row["harnesses"] == {k: sources[k] for k in expected_sources},
+                f"{case}: retained inference harness differs")
+        checks = row["checks"]
+        launches = checks["compiled_launches"]
+        require(checks["changed_input_bitwise_forced"] and launches["_mix_history"] == 1
+                and launches["_merge"] == b-1 and checks["flat_callback_shape"] == [n,1024],
+                f"{case}: compiled automatic route differs")
+        expected_auto = {"vector"}
+        if b == 4:
+            expected_auto.add("scalar")
+            if n == 256:
+                expected_auto.add("tied_scalar_gain")
+        eager = checks["eager"]
+        require(set(eager) == {"vector","scalar","scalar_key","tied_scalar_gain","tied_gain","tied_bias","fully_tied_scalar"}
+                and all(v["shape"] == [1,n,1024] and v["callback_count"] == b and v["bitwise_forced"]
+                        and v["auto_prefix_calls"] == int(k in expected_auto) for k,v in eager.items()),
+                f"{case}: callback or gain dispatch differs")
+        strategies = row["strategies"]
+        require(set(strategies) == {"direct","auto","two_phase"} and
+                all(len(v["us"]) == 36 for v in strategies.values()) and
+                all(strategies[k]["ratio"]["ci_high"] < 1 for k in ("auto","two_phase")),
+                f"{case}: incomplete public timing or unresolved gain")
+        replay = row["fp64_cross_replay"]
+        require(replay["reads"] == b and replay["shape"] == [8,1,n,1024,64] and replay["seed"] == 19757
+                and len(replay["live_reads"]) == len(replay["live_writes"]) == b
+                and set(replay["fixed"]) == {"direct","two_phase"} and replay["auto_bitwise_two_phase"]
+                and all([r["site"] for r in rows] == list(range(b)) and
+                        all(r["cross"]["above_point"] == 0 and
+                            all(r[k]["above_point"] == 0 and r[k]["rms"] <= 1e-6 + .05*r[k]["reference_rms"]
+                                for k in ("direct","two_phase")) for r in rows)
+                        for rows in replay["fixed"].values()),
+                f"{case}: fixed-write FP64 replay differs")
+        for live in replay["live_reads"]:
+            points = live["violations"]
+            require(len({tuple(p["index"]) for p in points}) == len(points) == live["above_point"]
+                    and all(abs(p["auto"]-p["direct"]) > .05 + .05*abs(p["direct"]) for p in points),
+                    f"{case}: recorded live nonlinear discrepancy differs")
+    return digest(raw)
+
+
+def verify_optional_terms(root, receipt):
+    """Verify the extended matrix, including the observed scalar-gain RMS miss."""
+    raw = gzip.decompress((root / OPTIONAL_TERMS).read_bytes())
+    evidence = json.loads(raw)
+    require(digest(evidence["report_json"].encode()) == evidence["report_sha256"]
+            and set(evidence["sources"]) == {"shard_checks7.py", "route_matrix7.py", "source_id.py"}
+            and {k: digest(v.encode()) for k, v in evidence["sources"].items()} == evidence["source_hashes"],
+            "extended optional-term report or probe sources differ")
+    report = json.loads(evidence["report_json"])
+    rt = report["runtime"]
+    files = ("idlr.py", "_kernels/idlr_block_training.py", "_kernels/fla_full_sources.py")
+    require(report["variant"] == "stock" and rt["version"] == VERSION and rt["gpu"] == receipt["gpu"]
+            and rt["root"].endswith("/idlr-wheel7/src/attnres")
+            and rt["source_hashes"] == {p: digest((root / "src/attnres" / p).read_bytes()) for p in files},
+            "extended optional-term probe used a different runtime")
+    keys = ("reads", "gain", "bias", "rms_norm", "deterministic")
+    rows = {tuple(r[k] for k in keys): r for r in report["cases"]}
+    matrix = {(b,g,bias,rms,False) for b in (4,8) for g in (None,"scalar","vector")
+              for bias in (False,True) for rms in (False,True)}
+    matrix.update((b,"vector",True,True,True) for b in (4,8))
+    failed = {k: v["rms_failures"] for k, v in rows.items() if v["rms_failures"]}
+    case = (8, "scalar", False, True, False)
+    require(len(report["cases"]) == len(matrix) and set(rows) == matrix
+            and report["passed"] == 25 and report["failed"] == 1
+            and set(failed) == {case} and len(failed[case]) == 1
+            and failed[case][0]["edge"] == "gain"
+            and failed[case][0]["rms"] > 1e-6 + .03 * failed[case][0]["ref"],
+            "extended optional-term matrix or recorded RMS failure differs")
+    return dict(sha256=digest(raw), passed=25, failed=1)
+
+
+def verify_sealed_measurement(root, oracle=None, *, wheel_file=None):
+    receipt = verify_installed_oracle(root, oracle, wheel_file=wheel_file)
+    receipt["inference_sha256"] = verify_inference(root, receipt)
+    receipt["optional_terms"] = verify_optional_terms(root, receipt)
+    path = root / RECEIPT
+    frozen = json.loads((root / "validation/frozen.json").read_bytes())
+    require(path.is_file() and digest(path.read_bytes()) == frozen.get(RECEIPT),
+            "installed .7 evidence receipt has not been sealed")
+    require(receipt == json.loads(path.read_bytes()), "installed .7 evidence receipt differs")
+    archived = (root / ORACLE_SOURCE).read_bytes()
+    require(digest(archived) == frozen.get(ORACLE_SOURCE) and
+            digest(gzip.decompress(archived)) == receipt["oracle_harness_sha256"],
+            "retained oracle source differs from the measured harness")
+    return receipt
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--oracle", type=Path, help="Raw train3-oracle-wheel7.json")
+    parser.add_argument("--wheel", type=Path, help="Also verify the exact measured wheel archive bytes")
+    args = parser.parse_args()
+    print(json.dumps(verify_sealed_measurement(args.root, args.oracle, wheel_file=args.wheel), indent=2))

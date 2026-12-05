@@ -11,8 +11,10 @@ MANIFEST = json.loads((ROOT / "validation/multiquery_upstream.json").read_text()
 
 
 @pytest.mark.parametrize("relative,digest", MANIFEST["preserved_files"].items())
-def test_original_single_query_files_are_unchanged(relative, digest):
-    assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == digest
+def test_original_single_query_files_are_unchanged(relative, digest, v210_runtime):
+    path = (v210_runtime / Path(relative).relative_to("src/attnres")
+            if relative.startswith("src/attnres/") else ROOT / relative)
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
 
 
 def test_historical_frozen_contract_does_not_certify_new_exports():

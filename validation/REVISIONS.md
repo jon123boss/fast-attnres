@@ -1,5 +1,34 @@
 # Evaluator revisions
 
+2026-12-05: IDLR .6 retains one active wheel receipt, the independent training
+oracle and the two installed B8 public inference measurements. Replay .5
+at `e7c8721`, .4 at `00f6bfc` and .3 at `bb89294`. The .4 legacy H100
+operator proof remains part of the active audit.
+
+2026-12-05: IDLR .5 extends the installed-wheel matrix to B4, R256, N2048,
+D1024 at S8 and S12. The oracle records compiled backward launches at both
+active shapes and at ordinary B4/B8 controls. The original .4 receipt and
+verifier are reproducible at Git commit `00f6bfcaef3faeac62a1dabed8fce1ccc42bcd93`.
+
+2026-12-05: IDLR .4 suppresses unused history aliases at the two wide
+training geometries. Its installed-wheel oracle also compiles callers which
+discard the returned state, then checks each read and the joint read adjoint.
+To reproduce the intermediate .3 qualification,
+run its verifier at Git commit `bb8929446295355dbe201aa00b39155fa597a415`.
+
+2026-12-05: The IDLR fork retains the v2.1.0 freeze byte for byte at
+`frozen-2.1.0.json` (SHA-256
+`4821a115a373fd4f49b4a8b1730bffd6ef28d06fc2b6bd7a3868e6ebeb0be0e5`).
+Reproduce the final78 and multi-query results with
+`python scripts/verify_final_release.py --historical-only`. The auditor
+restores the released version literal in the measured multi-query sources
+and verifies every resulting file against the archived release qualification.
+The active freeze covers the complete IDLR package. The installed .3 oracle
+binds all eight compiled H100 shapes, outputs and adjoints to the wheel's
+RECORD-verified runtime inventory. The final release audit requires its own
+reviewed receipt and raw report. Numerical bounds and historical reports
+retain their original bytes.
+
 2026-10-09: Correct the independent single-query oracle to derive sliced keys
 from the already promoted FP32 values. Value and routing adjoints now combine
 before one BF16 cast, matching the public internal-accumulation contract. The

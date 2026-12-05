@@ -36,8 +36,11 @@ def test_typing_stub_explicitly_exports_the_root_api():
         if isinstance(node, ast.Assign)
         and any(isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets)
     )
-    assert set(exports) == {
-        "attnres", "attnres_multi", "attnres_selected", "LearnedQuery", "__version__"
+    import attnres
+
+    assert set(exports) == set(attnres.__all__) == {
+        "IDLRBlock", "IDLRRoute", "IDLRState", "RoutingTransform", "attnres_routed",
+        "attnres", "attnres_multi", "attnres_selected", "LearnedQuery", "__version__",
     }
 
 

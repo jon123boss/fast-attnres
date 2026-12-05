@@ -1,5 +1,25 @@
 # Provenance
 
+The installed `2.1.0+idlr.6` H100 wheel passed the independent training
+oracle on ten geometries, covering 96 outputs and 3,018 gradient checks.
+The [.6 receipt](validation/idlr-measured.json) binds the wheel, runtime,
+oracle and [installed inference evidence](validation/performance_sources/idlr-installed-inference.json.gz).
+The training kernel is byte-identical to .5.
+
+For eight reads with independent vector gains, S8, D1024 and R64, automatic
+inference took 137.05 µs at one token and 176.81 µs at 256 tokens. Direct
+took 180.54 and 216.28 µs. The 256-token nonlinear sequence had 26 values
+outside the elementwise bound at read seven. On each path’s recorded writes,
+both readers passed every per-read FP64 check. The evidence retains the live
+discrepancy, fixed-write replays, timing samples and measurement source.
+
+Run `python scripts/verify_idlr_release.py --wheel PATH` to verify the wheel
+and sealed receipt. The verifier also checks the retained [.4 legacy H100
+result](validation/performance_sources/idlr4-legacy-h100.json.gz).
+Run `python scripts/verify_final_release.py` for the upstream historical sweep
+and the active release. Earlier IDLR verifiers and receipts are available at
+`e7c8721` (.5), `00f6bfc` (.4) and `bb89294` (.3).
+
 Version 2.1.0 adds opt-in multi-query reads to the unchanged single-query
 implementation from 2.0.1. The release auditor checks every runtime file against
 [the measured multi-query snapshot](results/multiquery_h100/manifest.json), allowing

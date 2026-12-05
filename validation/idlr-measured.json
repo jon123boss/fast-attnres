@@ -1,0 +1,11 @@
+{
+  "version": "2.1.0+idlr.6",
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb",
+  "oracle_sha256": "765d3dedf0cc4c13059d7bcd9091c4ed6a59102ce99b62dfb13aba16fc362a49",
+  "oracle_harness_sha256": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
+  "runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
+  "passed_cases": 10,
+  "legacy_v4_proof_sha256": "18d2900816b262b529cac2c9fdaa8e493de2bef47226e6996b8b4598bc407ca0",
+  "inference_sha256": "2350fe3a92c3ceec457cef32851e9a196525ecc5e03a806e5c93d968f9dec8dd"
+}
