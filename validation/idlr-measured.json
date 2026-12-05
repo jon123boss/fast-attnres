@@ -1,11 +1,16 @@
 {
-  "version": "2.1.0+idlr.6",
+  "version": "2.1.0+idlr.7",
   "gpu": "NVIDIA H100 80GB HBM3",
-  "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb",
-  "oracle_sha256": "765d3dedf0cc4c13059d7bcd9091c4ed6a59102ce99b62dfb13aba16fc362a49",
-  "oracle_harness_sha256": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
-  "runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
+  "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb",
+  "oracle_sha256": "629173e2050dfbab3c3bf2310c7d5ef1b2edce47e257cb5bdf0bd4115e76a104",
+  "oracle_harness_sha256": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
+  "runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7",
   "passed_cases": 10,
   "legacy_v4_proof_sha256": "18d2900816b262b529cac2c9fdaa8e493de2bef47226e6996b8b4598bc407ca0",
-  "inference_sha256": "2350fe3a92c3ceec457cef32851e9a196525ecc5e03a806e5c93d968f9dec8dd"
+  "inference_sha256": "3df5a640a25b74024f05d2eaa6e329a0c11f613accabb2e2dc310c56d8c3828a",
+  "optional_terms": {
+    "sha256": "668dc15e60aa4a15d509e273b39efcaff9780403ee2fbf05aaa852aba6d24ab4",
+    "passed": 25,
+    "failed": 1
+  }
 }

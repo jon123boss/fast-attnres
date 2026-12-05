@@ -1,5 +1,11 @@
 # Evaluator revisions
 
+2026-12-05: IDLR .7 qualifies independent public query and key routes and
+the sharded FP32 block backward. The installed archive was built from
+`8ef5d68`. The active oracle covers ten training geometries and the
+inference receipt contains B4 and B8 fixed-write FP64 cross-replay at
+N1 and N256. The .6 receipt and verifier are retained at `9a763f4`.
+
 2026-12-05: IDLR .6 retains one active wheel receipt, the independent training
 oracle and the two installed B8 public inference measurements. Replay .5
 at `e7c8721`, .4 at `00f6bfc` and .3 at `bb89294`. The .4 legacy H100

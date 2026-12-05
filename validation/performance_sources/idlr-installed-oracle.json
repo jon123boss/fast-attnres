@@ -16,7 +16,7 @@
     false,
     false
    ],
-   "sources": "c5d2f10d38b3e8baa3f51d3e8ef360388bcf2ada3c51d5051b8c607019573e74",
+   "sources": "8a233f228a3168796f4261e659d2add0e052b4f21091711c9d865cd4379f74f5",
    "status": "passed",
    "outputs": {
     "read0": {
@@ -80,7 +80,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 5.477227205119561e-06,
+       "rms": 5.477876129589276e-06,
        "rms_bound": 0.0026115577126145364,
        "max_point_fraction": 0.07017543911933899
       }
@@ -91,7 +91,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 5.477227205119561e-06,
+       "rms": 5.477876129589276e-06,
        "rms_bound": 0.0026115577126145364,
        "max_point_fraction": 0.07017543911933899
       }
@@ -107,7 +107,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.00390625,
-       "rms": 2.8893239232274937e-06,
+       "rms": 2.8893289254483534e-06,
        "rms_bound": 0.002414762174546719,
        "max_point_fraction": 0.04866180196404457
       }
@@ -118,7 +118,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.00390625,
-       "rms": 3.108408236585092e-06,
+       "rms": 3.109260887868004e-06,
        "rms_bound": 0.0021567664498686793,
        "max_point_fraction": 0.044150106608867645
       }
@@ -134,7 +134,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 5.462723038363038e-06,
+       "rms": 5.46524324818165e-06,
        "rms_bound": 0.002831598130822182,
        "max_point_fraction": 0.06872851401567459
       }
@@ -145,7 +145,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 5.512855295819463e-06,
+       "rms": 5.525728283828357e-06,
        "rms_bound": 0.0025046985054612164,
        "max_point_fraction": 0.06849315017461777
       }
@@ -161,7 +161,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 5.739793778047897e-06,
+       "rms": 5.739709649787983e-06,
        "rms_bound": 0.00247118076479435,
        "max_point_fraction": 0.07352940738201141
       }
@@ -172,7 +172,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 5.739793778047897e-06,
+       "rms": 5.739709649787983e-06,
        "rms_bound": 0.00247118076479435,
        "max_point_fraction": 0.07352940738201141
       }
@@ -188,7 +188,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.03125,
-       "rms": 0.00017031373863574117,
+       "rms": 0.00017031382594723254,
        "rms_bound": 0.004475087804555893,
        "max_point_fraction": 0.119047611951828
       }
@@ -199,7 +199,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.03125,
-       "rms": 0.00017031373863574117,
+       "rms": 0.00017031382594723254,
        "rms_bound": 0.004475087804555893,
        "max_point_fraction": 0.119047611951828
       }
@@ -215,7 +215,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.03125,
-       "rms": 2.708552528929431e-05,
+       "rms": 2.77104445558507e-05,
        "rms_bound": 0.013828882707118987,
        "max_point_fraction": 0.11363635957241058
       }
@@ -226,7 +226,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.015625,
-       "rms": 0.00011675838322844356,
+       "rms": 0.00011675834684865549,
        "rms_bound": 0.003710008172154427,
        "max_point_fraction": 0.10204081237316132
       }
@@ -329,7 +329,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 5.739793778047897e-06,
+       "rms": 5.739709649787983e-06,
        "rms_bound": 0.00247118076479435,
        "max_point_fraction": 0.07352940738201141
       }
@@ -340,7 +340,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 5.739793778047897e-06,
+       "rms": 5.739709649787983e-06,
        "rms_bound": 0.00247118076479435,
        "max_point_fraction": 0.07352940738201141
       }
@@ -356,7 +356,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.03125,
-       "rms": 2.708552528929431e-05,
+       "rms": 2.77104445558507e-05,
        "rms_bound": 0.013828882707118987,
        "max_point_fraction": 0.11363635957241058
       }
@@ -367,7 +367,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.015625,
-       "rms": 0.00011675838322844356,
+       "rms": 0.00011675834684865549,
        "rms_bound": 0.003710008172154427,
        "max_point_fraction": 0.10204081237316132
       }
@@ -409,19 +409,20 @@
      "max_point_fraction": 0.10152284055948257
     }
    },
-   "harness": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
-   "wheel_runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
-   "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb",
+   "harness": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
+   "wheel_runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7",
+   "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb",
    "compiled_backward": {
     "launches": {
+     "triton_poi_fused_new_zeros_0": 1,
+     "triton_poi_fused_as_strided_clone_1": 1,
      "_backward": 4,
-     "triton_red_fused_add_sum_0": 2,
-     "triton_per_fused__to_copy_add_div_expand_mul_pow_stack_sum_unsqueeze_1": 1,
-     "triton_red_fused__to_copy_mul_sum_2": 1,
-     "triton_poi_fused__to_copy_mul_slice_backward_sum_unsqueeze_view_3": 1,
-     "triton_per_fused_sum_4": 2,
-     "triton_per_fused_add_sum_5": 2,
-     "triton_poi_fused_add_view_6": 1,
+     "triton_per_fused_add_as_strided_sum_2": 2,
+     "triton_poi_fused_add_view_3": 1,
+     "triton_per_fused__to_copy_add_div_expand_mul_pow_stack_sum_unsqueeze_view_4": 1,
+     "triton_red_fused__to_copy_mul_sum_view_5": 1,
+     "triton_poi_fused__to_copy_mul_slice_backward_sum_unsqueeze_view_6": 1,
+     "triton_per_fused_sum_7": 2,
      "_history_backward": 1,
      "void at::native::vectorized_elementwise_kernel<8, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul>)": 1
     },
@@ -448,7 +449,7 @@
     false,
     false
    ],
-   "sources": "c5d2f10d38b3e8baa3f51d3e8ef360388bcf2ada3c51d5051b8c607019573e74",
+   "sources": "8a233f228a3168796f4261e659d2add0e052b4f21091711c9d865cd4379f74f5",
    "status": "passed",
    "outputs": {
     "read0": {
@@ -512,7 +513,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.015625,
-       "rms": 1.0820689567481168e-05,
+       "rms": 1.0820683201018255e-05,
        "rms_bound": 0.002183421833276749,
        "max_point_fraction": 0.10309278219938278
       }
@@ -523,7 +524,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.015625,
-       "rms": 1.0820689567481168e-05,
+       "rms": 1.0820683201018255e-05,
        "rms_bound": 0.002183421833276749,
        "max_point_fraction": 0.10309278219938278
       }
@@ -539,7 +540,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 7.745516086288262e-06,
+       "rms": 7.745642506051809e-06,
        "rms_bound": 0.007161731405019761,
        "max_point_fraction": 0.0746268704533577
       }
@@ -550,7 +551,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 5.4211200222198386e-06,
+       "rms": 5.421119567472488e-06,
        "rms_bound": 0.0020803657749891282,
        "max_point_fraction": 0.06079027056694031
       }
@@ -566,7 +567,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 7.752549208817072e-06,
+       "rms": 7.270115929713938e-06,
        "rms_bound": 0.001995137652218342,
        "max_point_fraction": 0.07518796622753143
       }
@@ -577,7 +578,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 7.752549208817072e-06,
+       "rms": 7.270115929713938e-06,
        "rms_bound": 0.001995137652218342,
        "max_point_fraction": 0.07518796622753143
       }
@@ -593,7 +594,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.00390625,
-       "rms": 6.37632911093533e-06,
+       "rms": 6.518935606436571e-06,
        "rms_bound": 0.007294352484703065,
        "max_point_fraction": 0.049140047281980515
       }
@@ -604,7 +605,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.00390625,
-       "rms": 4.079253358213464e-06,
+       "rms": 4.0827353586792015e-06,
        "rms_bound": 0.002289986183702946,
        "max_point_fraction": 0.046296294778585434
       }
@@ -620,7 +621,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.03125,
-       "rms": 0.0001426429080311209,
+       "rms": 0.00014264530909713358,
        "rms_bound": 0.004171546308159828,
        "max_point_fraction": 0.11695906519889832
       }
@@ -631,7 +632,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.03125,
-       "rms": 0.0001426429080311209,
+       "rms": 0.00014264530909713358,
        "rms_bound": 0.004171546308159828,
        "max_point_fraction": 0.11695906519889832
       }
@@ -647,7 +648,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.03125,
-       "rms": 7.98001783550717e-05,
+       "rms": 7.979733345564455e-05,
        "rms_bound": 0.0033395153859853747,
        "max_point_fraction": 0.1149425283074379
       }
@@ -658,7 +659,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.03125,
-       "rms": 7.98001783550717e-05,
+       "rms": 7.979733345564455e-05,
        "rms_bound": 0.0033395153859853747,
        "max_point_fraction": 0.1149425283074379
       }
@@ -761,7 +762,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 6.987126198509941e-06,
+       "rms": 6.986744665482547e-06,
        "rms_bound": 0.003044744526803494,
        "max_point_fraction": 0.059523805975914
       }
@@ -772,7 +773,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 6.987126198509941e-06,
+       "rms": 6.986744665482547e-06,
        "rms_bound": 0.003044744526803494,
        "max_point_fraction": 0.059523805975914
       }
@@ -788,7 +789,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.03125,
-       "rms": 7.98001783550717e-05,
+       "rms": 7.979733345564455e-05,
        "rms_bound": 0.0033395153859853747,
        "max_point_fraction": 0.1149425283074379
       }
@@ -799,7 +800,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.03125,
-       "rms": 7.98001783550717e-05,
+       "rms": 7.979733345564455e-05,
        "rms_bound": 0.0033395153859853747,
        "max_point_fraction": 0.1149425283074379
       }
@@ -841,19 +842,20 @@
      "max_point_fraction": 0.07434944063425064
     }
    },
-   "harness": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
-   "wheel_runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
-   "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb",
+   "harness": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
+   "wheel_runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7",
+   "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb",
    "compiled_backward": {
     "launches": {
+     "triton_poi_fused_new_zeros_0": 1,
+     "triton_poi_fused_as_strided_clone_1": 1,
      "_backward": 4,
-     "triton_red_fused_add_sum_0": 2,
-     "triton_per_fused__to_copy_add_div_expand_mul_pow_stack_sum_unsqueeze_1": 1,
-     "triton_red_fused__to_copy_mul_sum_2": 1,
-     "triton_poi_fused__to_copy_mul_slice_backward_sum_unsqueeze_view_3": 1,
-     "triton_per_fused_sum_4": 2,
-     "triton_per_fused_add_sum_5": 2,
-     "triton_poi_fused_add_view_6": 1,
+     "triton_per_fused_add_as_strided_sum_2": 2,
+     "triton_poi_fused_add_view_3": 1,
+     "triton_per_fused__to_copy_add_div_expand_mul_pow_stack_sum_unsqueeze_view_4": 1,
+     "triton_red_fused__to_copy_mul_sum_view_5": 1,
+     "triton_poi_fused__to_copy_mul_slice_backward_sum_unsqueeze_view_6": 1,
+     "triton_per_fused_sum_7": 2,
      "_history_backward": 1,
      "void at::native::vectorized_elementwise_kernel<8, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul>)": 1
     },
@@ -880,7 +882,7 @@
     false,
     false
    ],
-   "sources": "c5d2f10d38b3e8baa3f51d3e8ef360388bcf2ada3c51d5051b8c607019573e74",
+   "sources": "8a233f228a3168796f4261e659d2add0e052b4f21091711c9d865cd4379f74f5",
    "status": "passed",
    "outputs": {
     "read0": {
@@ -1212,9 +1214,9 @@
      "failures": {}
     }
    },
-   "harness": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
-   "wheel_runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
-   "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb"
+   "harness": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
+   "wheel_runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7",
+   "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb"
   },
   "b8r256s5": {
    "shape": [
@@ -1232,7 +1234,7 @@
     false,
     false
    ],
-   "sources": "c5d2f10d38b3e8baa3f51d3e8ef360388bcf2ada3c51d5051b8c607019573e74",
+   "sources": "8a233f228a3168796f4261e659d2add0e052b4f21091711c9d865cd4379f74f5",
    "status": "passed",
    "outputs": {
     "read0": {
@@ -1704,20 +1706,21 @@
      "failures": {}
     }
    },
-   "harness": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
-   "wheel_runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
-   "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb",
+   "harness": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
+   "wheel_runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7",
+   "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb",
    "compiled_backward": {
     "launches": {
+     "triton_poi_fused_new_zeros_0": 1,
+     "triton_poi_fused_as_strided_clone_1": 1,
      "_backward": 8,
-     "triton_poi_fused_add_view_0": 1,
-     "triton_red_fused__to_copy_add_div_expand_mul_pow_stack_sum_unsqueeze_1": 1,
-     "triton_red_fused_add_sum_2": 2,
-     "triton_per_fused_add_sum_3": 2,
-     "triton_red_fused__to_copy_mul_sum_4": 1,
-     "triton_per_fused_sum_5": 2,
-     "triton_per_fused_mul_sum_unsqueeze_6": 1,
-     "triton_poi_fused__to_copy_slice_backward_view_7": 1,
+     "triton_poi_fused_add_view_2": 1,
+     "triton_red_fused__to_copy_add_div_expand_mul_pow_stack_sum_unsqueeze_view_3": 1,
+     "triton_per_fused_add_as_strided_sum_4": 2,
+     "triton_red_fused__to_copy_mul_sum_view_5": 1,
+     "triton_per_fused_sum_6": 2,
+     "triton_per_fused_mul_sum_unsqueeze_7": 1,
+     "triton_poi_fused__to_copy_slice_backward_view_8": 1,
      "void at::native::vectorized_elementwise_kernel<8, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul>)": 1
     },
     "expected": {
@@ -1743,7 +1746,7 @@
     false,
     false
    ],
-   "sources": "c5d2f10d38b3e8baa3f51d3e8ef360388bcf2ada3c51d5051b8c607019573e74",
+   "sources": "8a233f228a3168796f4261e659d2add0e052b4f21091711c9d865cd4379f74f5",
    "status": "passed",
    "outputs": {
     "read0": {
@@ -2215,9 +2218,9 @@
      "failures": {}
     }
    },
-   "harness": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
-   "wheel_runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
-   "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb"
+   "harness": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
+   "wheel_runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7",
+   "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb"
   },
   "b4r256s5": {
    "shape": [
@@ -2235,7 +2238,7 @@
     false,
     false
    ],
-   "sources": "c5d2f10d38b3e8baa3f51d3e8ef360388bcf2ada3c51d5051b8c607019573e74",
+   "sources": "8a233f228a3168796f4261e659d2add0e052b4f21091711c9d865cd4379f74f5",
    "status": "passed",
    "outputs": {
     "read0": {
@@ -2567,19 +2570,20 @@
      "failures": {}
     }
    },
-   "harness": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
-   "wheel_runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
-   "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb",
+   "harness": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
+   "wheel_runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7",
+   "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb",
    "compiled_backward": {
     "launches": {
+     "triton_poi_fused_new_zeros_0": 1,
+     "triton_poi_fused_as_strided_clone_1": 1,
      "_backward": 4,
-     "triton_poi_fused_add_view_0": 1,
-     "triton_red_fused_add_sum_1": 2,
-     "triton_per_fused_add_sum_2": 2,
-     "triton_per_fused__to_copy_add_div_expand_mul_pow_stack_sum_unsqueeze_3": 1,
-     "triton_red_fused__to_copy_mul_sum_4": 1,
-     "triton_per_fused_sum_5": 2,
-     "triton_poi_fused__to_copy_mul_slice_backward_sum_unsqueeze_view_6": 1,
+     "triton_poi_fused_add_view_2": 1,
+     "triton_per_fused_add_as_strided_sum_3": 2,
+     "triton_per_fused__to_copy_add_div_expand_mul_pow_stack_sum_unsqueeze_view_4": 1,
+     "triton_red_fused__to_copy_mul_sum_view_5": 1,
+     "triton_per_fused_sum_6": 2,
+     "triton_poi_fused__to_copy_mul_slice_backward_sum_unsqueeze_view_7": 1,
      "void at::native::vectorized_elementwise_kernel<8, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul>)": 1
     },
     "expected": {
@@ -2605,7 +2609,7 @@
     true,
     false
    ],
-   "sources": "c5d2f10d38b3e8baa3f51d3e8ef360388bcf2ada3c51d5051b8c607019573e74",
+   "sources": "8a233f228a3168796f4261e659d2add0e052b4f21091711c9d865cd4379f74f5",
    "status": "passed",
    "outputs": {
     "read0": {
@@ -2937,9 +2941,9 @@
      "failures": {}
     }
    },
-   "harness": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
-   "wheel_runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
-   "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb"
+   "harness": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
+   "wheel_runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7",
+   "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb"
   },
   "b8r256s9": {
    "shape": [
@@ -2957,7 +2961,7 @@
     true,
     true
    ],
-   "sources": "c5d2f10d38b3e8baa3f51d3e8ef360388bcf2ada3c51d5051b8c607019573e74",
+   "sources": "8a233f228a3168796f4261e659d2add0e052b4f21091711c9d865cd4379f74f5",
    "status": "passed",
    "outputs": {
     "read0": {
@@ -3090,10 +3094,10 @@
       {
        "passed": true,
        "bad": 0,
-       "max": 2.3737549781799316e-05,
-       "rms": 2.3737549781799316e-05,
+       "max": 1.3932585716247559e-05,
+       "rms": 1.3932585716247559e-05,
        "rms_bound": 0.005092982334852219,
-       "max_point_fraction": 0.00043087120866402984
+       "max_point_fraction": 0.00025289677432738245
       }
      ],
      "failures": {}
@@ -3117,10 +3121,10 @@
       {
        "passed": true,
        "bad": 0,
-       "max": 5.595386028289795e-05,
-       "rms": 5.595386028289795e-05,
+       "max": 3.7357211112976074e-05,
+       "rms": 3.7357211112976074e-05,
        "rms_bound": 0.003978624326944352,
-       "max_point_fraction": 0.001036612200550735
+       "max_point_fraction": 0.0006920869927853346
       }
      ],
      "failures": {}
@@ -3144,10 +3148,10 @@
       {
        "passed": true,
        "bad": 0,
-       "max": 9.601563215255737e-05,
-       "rms": 9.601563215255737e-05,
+       "max": 1.8768012523651123e-05,
+       "rms": 1.8768012523651123e-05,
        "rms_bound": 0.005474915114998818,
-       "max_point_fraction": 0.0017308248206973076
+       "max_point_fraction": 0.00033832137705758214
       }
      ],
      "failures": {}
@@ -3225,10 +3229,10 @@
       {
        "passed": true,
        "bad": 0,
-       "max": 2.64681875705719e-05,
-       "rms": 2.64681875705719e-05,
+       "max": 1.9315630197525024e-05,
+       "rms": 1.9315630197525024e-05,
        "rms_bound": 0.0025601017678380015,
-       "max_point_fraction": 0.0005035889917053282
+       "max_point_fraction": 0.00036750303115695715
       }
      ],
      "failures": {}
@@ -3252,10 +3256,10 @@
       {
        "passed": true,
        "bad": 0,
-       "max": 5.842745304107666e-05,
-       "rms": 5.842745304107666e-05,
+       "max": 4.10228967666626e-05,
+       "rms": 4.10228967666626e-05,
        "rms_bound": 0.009632585329771041,
-       "max_point_fraction": 0.0009798071114346385
+       "max_point_fraction": 0.00068793905666098
       }
      ],
      "failures": {}
@@ -3275,14 +3279,14 @@
       }
      ],
      "worst_rms": [
-      "history[0]",
+      "key_gain",
       {
        "passed": true,
        "bad": 0,
-       "max": 0.0625,
-       "rms": 0.0005693346029147506,
-       "rms_bound": 0.006377619637012482,
-       "max_point_fraction": 0.5090909004211426
+       "max": 0.00015113595873117447,
+       "rms": 0.00015113595873117447,
+       "rms_bound": 0.0003930782823115588,
+       "max_point_fraction": 0.0029992007184773684
       }
      ],
      "failures": {}
@@ -3302,14 +3306,14 @@
       }
      ],
      "worst_rms": [
-      "history[0]",
+      "key_gain",
       {
        "passed": true,
        "bad": 0,
-       "max": 0.09375,
-       "rms": 0.0005596985574811697,
-       "rms_bound": 0.00587030476129055,
-       "max_point_fraction": 0.43795618414878845
+       "max": 9.010080248117447e-05,
+       "rms": 9.010080248117447e-05,
+       "rms_bound": 0.0003930782823115588,
+       "max_point_fraction": 0.0017879953375086188
       }
      ],
      "failures": {}
@@ -3429,9 +3433,9 @@
      "failures": {}
     }
    },
-   "harness": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
-   "wheel_runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
-   "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb"
+   "harness": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
+   "wheel_runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7",
+   "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb"
   },
   "b4r128s9n4096": {
    "shape": [
@@ -3449,7 +3453,7 @@
     false,
     false
    ],
-   "sources": "c5d2f10d38b3e8baa3f51d3e8ef360388bcf2ada3c51d5051b8c607019573e74",
+   "sources": "8a233f228a3168796f4261e659d2add0e052b4f21091711c9d865cd4379f74f5",
    "status": "passed",
    "outputs": {
     "read0": {
@@ -3578,7 +3582,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0078125,
-       "rms": 3.605853407862014e-06,
+       "rms": 3.604867970352643e-06,
        "rms_bound": 0.002061888707637787,
        "max_point_fraction": 0.05249343439936638
       }
@@ -3621,7 +3625,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0625,
-       "rms": 0.00027231068816035986,
+       "rms": 0.0002723106008488685,
        "rms_bound": 0.004882556704640389,
        "max_point_fraction": 0.3708987236022949
       }
@@ -3632,7 +3636,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0625,
-       "rms": 0.00027231068816035986,
+       "rms": 0.0002723106008488685,
        "rms_bound": 0.004882556704640389,
        "max_point_fraction": 0.3708987236022949
       }
@@ -3648,7 +3652,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0625,
-       "rms": 0.0001867905375547707,
+       "rms": 0.00018679056665860116,
        "rms_bound": 0.004194755984306336,
        "max_point_fraction": 0.28011202812194824
       }
@@ -3789,7 +3793,7 @@
        "passed": true,
        "bad": 0,
        "max": 0.0625,
-       "rms": 0.0001867905375547707,
+       "rms": 0.00018679056665860116,
        "rms_bound": 0.004194755984306336,
        "max_point_fraction": 0.28011202812194824
       }
@@ -3842,9 +3846,9 @@
      "max_point_fraction": 0.10050251334905624
     }
    },
-   "harness": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
-   "wheel_runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
-   "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb"
+   "harness": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
+   "wheel_runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7",
+   "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb"
   },
   "b8r128s5n4096": {
    "shape": [
@@ -3862,7 +3866,7 @@
     false,
     false
    ],
-   "sources": "c5d2f10d38b3e8baa3f51d3e8ef360388bcf2ada3c51d5051b8c607019573e74",
+   "sources": "8a233f228a3168796f4261e659d2add0e052b4f21091711c9d865cd4379f74f5",
    "status": "passed",
    "outputs": {
     "read0": {
@@ -4427,17 +4431,17 @@
      "max_point_fraction": 0.10204081237316132
     }
    },
-   "harness": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
-   "wheel_runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0",
-   "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb"
+   "harness": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
+   "wheel_runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7",
+   "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb"
   }
  },
- "variant": "wheel6",
- "site": "idlr-wheel6",
- "version": "2.1.0+idlr.6",
+ "variant": "wheel7",
+ "site": "idlr-wheel7",
+ "version": "2.1.0+idlr.7",
  "torch": "2.13.0+cu126",
  "gpu": "NVIDIA H100 80GB HBM3",
- "harness": "b68663e4cb7762e217bf4fa0e611b248bf98cba6ec4fa6cb28ff89b3bad9de53",
+ "harness": "e47638e3b22d4aee3f6f5ab0721c80a7144dcb2555edc0911f7c121898e5e7cc",
  "gates": [
   0.05,
   0.05,
@@ -4446,16 +4450,16 @@
  ],
  "seed": 51302,
  "installed_wheel": {
-  "version": "2.1.0+idlr.6",
-  "wheel_sha256": "174839d194d174fac347556a529039106cf9117620a0242b12a4cab8cceefceb",
+  "version": "2.1.0+idlr.7",
+  "wheel_sha256": "2ea45d6a8f5644a7a290fe798dede09f81613d3cf9415e4aa6909ab8cf1285bb",
   "runtime_files": {
-   "attnres/__init__.py": "9a246da6eba90375b3ab6ce9472b726e272e500c2a66e1c89583b6f03c138047",
-   "attnres/__init__.pyi": "986a4c459fd3500b6bdf4f9398f1554161fb69b9c2e9aacbbb88c174b4b3b997",
+   "attnres/__init__.py": "31161b93b6b31f07a561e29fe4bfe7fe28e0c029078d92f9a43668a40c0c4cad",
+   "attnres/__init__.pyi": "6de388998a03b0b672d74ae63b0ffb446172a8c9465a9d1bb105ac0d57cbe09d",
    "attnres/_kernels/__init__.py": "d291e2d2e1a8d2284b4f629f4fe712bf49efbcd7c25c101229afd0ce81d673a5",
    "attnres/_kernels/fixed_tail.py": "6bcd486df1fc7c860643765182b50abe2fe3ee95349b7fee65a136ba838c9a83",
    "attnres/_kernels/fixed_tail_sources.py": "fddd621f074f52eb5cdb265d80e7dde96ae68eb14a6a2ae1eae9512dce6d9b37",
    "attnres/_kernels/fla_full_sources.py": "b101f1abf8c279bd491ca85d9aa2d47d4439720fdfff4fb704a721e78a121ebc",
-   "attnres/_kernels/idlr_block_training.py": "ea69aa8e140d0d66f8ae8f00e493db23de296a752ff3826d6b577d48ba3ce050",
+   "attnres/_kernels/idlr_block_training.py": "db369bab3b2aeddd5cf3ff053a33cac33f50ec5f46aa51a4c0d918adc34b7d45",
    "attnres/_kernels/idlr_group_inference.py": "9fcfeebd787138e6e46fff1b820c889bc7e87e1bf8cde7c948dd9d3247138bb4",
    "attnres/_kernels/idlr_inference.py": "c6f135925e3406641ff64188e7b3da399a3d1971a1f502516d8e114da3f2649a",
    "attnres/_kernels/multiquery.py": "db399bb189d8da21f9410e86a84336ba1698fdd25caedc0baed65d556726f736",
@@ -4467,23 +4471,23 @@
    "attnres/_sources.py": "187adccbe5c58bb43f71c82fb2a2ff3bacebb1599b87615e5e7afbdfd73c3b1e",
    "attnres/api.py": "0556dc303cdaf79141bd9b01a2a15be7e330f9beff5d042a75c4d5c00c485fff",
    "attnres/experimental.py": "1aaba82ab14c1ff7b5aaec9d1624f5d9956e37b54a4a7ae6f57ff68b8a635aee",
-   "attnres/idlr.py": "26d64b2c871f17db9c7fa415169681184712e473504e665f871dbcd87f6c3c41",
+   "attnres/idlr.py": "f6b1a298fffe0ac4efb865bb2582abda78f191c4d914dceaf3347ac80fa6cdbe",
    "attnres/info.py": "8d6954c5e2bb038980852e1fe394d1c300a6aec578a5b7bc4cbd2b78c57fc00a",
    "attnres/modules.py": "1ad3a4ce5efc238cfc9b9f73ee2572a0d00152584510ed28f25f838121b6a247",
    "attnres/multiquery.py": "564f635d77396487d184cfd0a6aee05431ab9958bae521fe636d6aa0b1621408",
    "attnres/py.typed": "9c02ccc0a7e28a220a1557df110df356eb7281bbd1af6c2ca3d0d7ab7b4274b8",
    "attnres/routing.py": "359cd57b18bf4b97f08eb357d42297fd33bfd17a2ba98aef45ba53b78e3bd64b"
   },
-  "runtime_sha256": "bbef18ed9951c5739ac5a9084b89fd32b79e19e62b8991c87d2c806afe8839e0"
+  "runtime_sha256": "8bcb43032cc96d1eb704cf5617380e10f9844b926d723e816ccd17044bc97ec7"
  },
  "implementation_hashes": {
-  "c5d2f10d38b3e8baa3f51d3e8ef360388bcf2ada3c51d5051b8c607019573e74": {
-   "idlr.py": "26d64b2c871f17db9c7fa415169681184712e473504e665f871dbcd87f6c3c41",
+  "8a233f228a3168796f4261e659d2add0e052b4f21091711c9d865cd4379f74f5": {
+   "idlr.py": "f6b1a298fffe0ac4efb865bb2582abda78f191c4d914dceaf3347ac80fa6cdbe",
    "_kernels/__init__.py": "d291e2d2e1a8d2284b4f629f4fe712bf49efbcd7c25c101229afd0ce81d673a5",
    "_kernels/fixed_tail.py": "6bcd486df1fc7c860643765182b50abe2fe3ee95349b7fee65a136ba838c9a83",
    "_kernels/fixed_tail_sources.py": "fddd621f074f52eb5cdb265d80e7dde96ae68eb14a6a2ae1eae9512dce6d9b37",
    "_kernels/fla_full_sources.py": "b101f1abf8c279bd491ca85d9aa2d47d4439720fdfff4fb704a721e78a121ebc",
-   "_kernels/idlr_block_training.py": "ea69aa8e140d0d66f8ae8f00e493db23de296a752ff3826d6b577d48ba3ce050",
+   "_kernels/idlr_block_training.py": "db369bab3b2aeddd5cf3ff053a33cac33f50ec5f46aa51a4c0d918adc34b7d45",
    "_kernels/idlr_group_inference.py": "9fcfeebd787138e6e46fff1b820c889bc7e87e1bf8cde7c948dd9d3247138bb4",
    "_kernels/idlr_inference.py": "c6f135925e3406641ff64188e7b3da399a3d1971a1f502516d8e114da3f2649a",
    "_kernels/multiquery.py": "db399bb189d8da21f9410e86a84336ba1698fdd25caedc0baed65d556726f736",

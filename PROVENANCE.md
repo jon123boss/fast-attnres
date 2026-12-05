@@ -1,24 +1,31 @@
 # Provenance
 
-The installed `2.1.0+idlr.6` H100 wheel passed the independent training
-oracle on ten geometries, covering 96 outputs and 3,018 gradient checks.
-The [.6 receipt](validation/idlr-measured.json) binds the wheel, runtime,
-oracle and [installed inference evidence](validation/performance_sources/idlr-installed-inference.json.gz).
-The training kernel is byte-identical to .5.
+The installed `2.1.0+idlr.7` H100 wheel passed the independent FP64 training
+oracle on 10 geometries, covering 96 output checks and 3,018 gradient checks.
+The [measurement receipt](validation/idlr-measured.json) identifies the wheel,
+installed runtime, oracle source and measurement files by SHA-256.
 
-For eight reads with independent vector gains, S8, D1024 and R64, automatic
-inference took 137.05 µs at one token and 176.81 µs at 256 tokens. Direct
-took 180.54 and 216.28 µs. The 256-token nonlinear sequence had 26 values
-outside the elementwise bound at read seven. On each path’s recorded writes,
-both readers passed every per-read FP64 check. The evidence retains the live
-discrepancy, fixed-write replays, timing samples and measurement source.
+The [extended optional-term probe](validation/performance_sources/idlr7-optional-terms.json.gz)
+passed 25 of 26 cases with S8, N2048, D1024 and R256. For B8 with a scalar
+key gain, normalized keys and disabled bias, the gain gradient had absolute
+error 4.37014e-6 against reference magnitude 7.07395e-6. This exceeded the
+probe’s RMS limit of 1.21222e-6. The archive includes the full report and
+the probe sources for replay.
 
-Run `python scripts/verify_idlr_release.py --wheel PATH` to verify the wheel
-and sealed receipt. The verifier also checks the retained [.4 legacy H100
-result](validation/performance_sources/idlr4-legacy-h100.json.gz).
-Run `python scripts/verify_final_release.py` for the upstream historical sweep
-and the active release. Earlier IDLR verifiers and receipts are available at
-`e7c8721` (.5), `00f6bfc` (.4) and `bb89294` (.3).
+The [installed inference measurements](validation/performance_sources/idlr-installed-inference.json.gz)
+cover four and eight reads at one and 256 tokens, with eight history sources,
+width 1024 and rank 64. The harness compares direct, automatic and explicit
+two-phase calls, checks compiled dispatch and replays the writes from both
+nonlinear trajectories against FP64. Across the four cases, 26 live read
+elements exceeded the pointwise comparison bound. Every fixed-write replay
+passed its pointwise and RMS checks.
+
+Run `python scripts/verify_idlr_release.py --wheel PATH` to verify the measured
+archive, its package bytes and its receipt. The verifier also checks the
+[.4 legacy H100 result](validation/performance_sources/idlr4-legacy-h100.json.gz).
+Run `python scripts/verify_final_release.py` to audit both the archived v2.1.0
+evidence and the active IDLR release. Earlier IDLR receipts and verifiers are
+available at `9a763f4` (.6), `e7c8721` (.5), `00f6bfc` (.4) and `bb89294` (.3).
 
 Version 2.1.0 adds opt-in multi-query reads to the unchanged single-query
 implementation from 2.0.1. The release auditor checks every runtime file against
