@@ -75,6 +75,15 @@ def test_installed_idlr_wheel_has_its_own_measured_receipt():
     assert receipt["version"] == "2.1.0+idlr.11" and receipt["passed_cases"] == 10
 
 
+def test_public_release_requires_a_paired_speedup():
+    from scripts.verify_idlr_speed import strict_speed
+
+    baseline = [1.0] * 30
+    assert strict_speed(baseline, [0.99] * 30, 1, "fixture")["paired"]["ci_high"] < 1
+    with pytest.raises(ValueError, match="speedup is unresolved"):
+        strict_speed(baseline, [0.9, 1.08] * 15, 1, "fixture")
+
+
 @pytest.mark.parametrize("mutation", ["stale_wheel", "missing_adjoint", "unused_history", "group_not_launched"])
 def test_installed_idlr_rejects_mixed_or_incomplete_cases(tmp_path, mutation):
     import json

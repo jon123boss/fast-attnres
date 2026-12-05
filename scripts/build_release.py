@@ -918,6 +918,9 @@ def build_release(
         with tempfile.TemporaryDirectory(prefix="final-release-audit-") as work:
             try:
                 final_audit = verify_release(root, Path(work))
+                from scripts.verify_idlr_speed import verify_speed_gates
+
+                final_audit["idlr_speed"] = verify_speed_gates(root, final_audit["idlr"])
             except (ValueError, KeyError) as exc:
                 raise ReleaseError(str(exc)) from exc
     elif verify_evidence:
@@ -950,6 +953,10 @@ def build_release(
                 )
             os.replace(sdist, canonical_sdist)
             sdist = canonical_sdist
+        if final and verify_evidence:
+            from scripts.verify_idlr_release import RELEASE_VERSION, verify_archive, verify_source
+
+            verify_archive(root, wheel, verify_source(root), version=RELEASE_VERSION)
 
         evidence_name = f"{metadata.artifact_stem}-evidence.tar.gz"
         evidence = staging / evidence_name
@@ -979,8 +986,10 @@ def build_release(
             )
         if final and verify_evidence:
             from scripts.verify_idlr_release import ORACLE, ORACLE_SOURCE, RECEIPT
+            from scripts.verify_idlr_speed import SPEED
             for relative in ("scripts/verify_idlr_release.py", "validation/frozen.json",
-                             "validation/frozen-2.1.0.json", ORACLE, ORACLE_SOURCE, RECEIPT):
+                             "validation/frozen-2.1.0.json", ORACLE, ORACLE_SOURCE, RECEIPT,
+                             "scripts/verify_idlr_speed.py", SPEED, "results/idlr_h100/README.md"):
                 extra_files.append((root / relative, relative))
             audit_path = staging / "release-audit.json"
             audit_path.write_text(json.dumps(final_audit, indent=2) + "\n")

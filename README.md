@@ -1,12 +1,14 @@
 # Fast Attention Residuals
 
-## Install the IDLR build
+## Installation
 
-From this checkout, run `python -m pip install .`. For a prebuilt wheel, run
-`python -m pip install ./fast_attnres-2.1.0+idlr.11-py3-none-any.whl`.
+```bash
+python -m pip install "fast-attnres==2.2.0"
+```
 
-The wheel includes the v2.1.0 standard, sliced, multi-query and selected-query kernels.
-It adds block IDLR-AttnRes and the configurable [routing API](docs/dynamic_routing.md).
+Fast-AttnRes 2.2 adds block IDLR-AttnRes and the configurable
+[routing API](https://github.com/jon123boss/fast-attnres/blob/v2.2.0/docs/dynamic_routing.md).
+It includes standard, sliced, multi-query and selected-query reads.
 
 ## Block IDLR-AttnRes
 
@@ -159,7 +161,7 @@ Install the release with the pinned CUDA runtime:
 
 ```bash
 python -m pip install --index-url https://download.pytorch.org/whl/cu126 torch==2.13.0
-python -m pip install "fast-attnres[cuda]==2.1.0"
+python -m pip install "fast-attnres[cuda]==2.2.0"
 ```
 
 For development, clone the repository and run `python -m pip install -e ".[cuda]"`.

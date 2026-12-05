@@ -13,6 +13,7 @@ from pathlib import Path
 
 
 VERSION = "2.1.0+idlr.11"
+RELEASE_VERSION = "2.2.0"
 SITE = "idlr-wheel11"
 VARIANT = "wheel11"
 CASES = {
@@ -66,9 +67,9 @@ def verify_source(root):
     return actual
 
 
-def verify_archive(root, wheel_file, files):
+def verify_archive(root, wheel_file, files, *, version=VERSION):
     """Check wheel contents and each RECORD entry against the checkout."""
-    prefix = f"fast_attnres-{VERSION}.dist-info/"
+    prefix = f"fast_attnres-{version}.dist-info/"
     with zipfile.ZipFile(wheel_file) as wheel:
         members = wheel.namelist()
         records = list(csv.reader(wheel.read(prefix+"RECORD").decode().splitlines()))
@@ -90,9 +91,22 @@ def verify_archive(root, wheel_file, files):
         require("fast-attnres-info = attnres.info:main" in wheel.read(prefix+"entry_points.txt").decode().splitlines(),
                 "packaged console entry point differs")
         meta = BytesParser().parsebytes(wheel.read(prefix+"METADATA"))
-        require(meta["Name"] == "fast-attnres" and meta["Version"] == VERSION
-                and meta.get_payload(decode=True) == (root/"README.md").read_bytes(),
-                "wheel metadata or packaged README differs")
+        require(meta["Name"] == "fast-attnres" and meta["Version"] == version,
+                "wheel package metadata differs")
+        if version == RELEASE_VERSION:
+            require(meta.get_payload(decode=True) == (root/"README.md").read_bytes(),
+                    "wheel packaged README differs")
+
+
+def runtime_with_version(root, version):
+    """Reconstruct the measured inventory with only the version literal changed."""
+    files = verify_source(root)
+    init = "attnres/__init__.py"
+    current = (root / "src" / init).read_bytes()
+    line = f'__version__ = "{RELEASE_VERSION}"'.encode()
+    require(current.splitlines().count(line) == 1, "unexpected package version declaration")
+    files[init] = digest(current.replace(line, f'__version__ = "{version}"'.encode(), 1))
+    return files
 
 
 def read_oracle(path):
@@ -116,7 +130,7 @@ def verify_installed_oracle(root, oracle=None, *, wheel_file=None):
     require(report["variant"] == VARIANT and report["site"] == SITE
             and report["version"] == wheel["version"] == VERSION
             and "H100" in report["gpu"], "wrong oracle variant, hardware or package version")
-    files = verify_source(root)
+    files = runtime_with_version(root, VERSION)
     runtime_sha = digest(json.dumps(files, sort_keys=True).encode())
     legacy_sha = verify_legacy_lineage(root, files)
     require(re.fullmatch(r"[0-9a-f]{64}", wheel["wheel_sha256"]), "malformed wheel archive hash")
@@ -273,13 +287,7 @@ def verify_inference(root, receipt, *, site=SITE):
 
 def verify_historical_inference_runtime(root, *, historical_wheel=None):
     """Reconstruct the measured .9 inventory from the entire checked-out package."""
-    files = verify_source(root)
-    init = "attnres/__init__.py"
-    current = (root/"src"/init).read_bytes()
-    line = f'__version__ = "{VERSION}"'.encode()
-    require(current.splitlines().count(line) == 1, "unexpected package version declaration")
-    old_version = HISTORICAL_INFERENCE["version"]
-    files[init] = digest(current.replace(line, f'__version__ = "{old_version}"'.encode(), 1))
+    files = runtime_with_version(root, HISTORICAL_INFERENCE["version"])
     # IDLRBlock imports this module only for compiled training with gradients enabled.
     files["attnres/_kernels/idlr_block_training.py"] = "19b41c95eec9caba7dd24b2abc7b1fec2148663605ea9920c5ccef408ed10eb8"
     require(digest(json.dumps(files, sort_keys=True).encode()) == HISTORICAL_INFERENCE["runtime_sha256"],

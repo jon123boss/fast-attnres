@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
 
 - Add `IDLRBlock`, `IDLRRoute` and `IDLRState` for input-dependent low-rank
   reads from packed histories or native source lists. Gain, bias, RMS
