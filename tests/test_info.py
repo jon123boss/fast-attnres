@@ -28,14 +28,21 @@ def test_learned_query_defaults_to_bf16_and_casts_differentiably():
     learned = LearnedQuery(7)
     assert learned.query.dtype == torch.bfloat16
     assert learned().dtype == torch.bfloat16
+    assert torch.count_nonzero(learned()) == 0
 
     learned.float()
     query = learned()
     assert learned.query.dtype == torch.float32
     assert query.dtype == torch.bfloat16
-    query.float().square().sum().backward()
-    assert learned.query.grad is not None
-    assert learned.query.grad.dtype == torch.float32
+    query.float().sum().backward()
+    torch.testing.assert_close(learned.query.grad, torch.ones_like(learned.query))
+
+
+def test_learned_query_can_use_explicit_gaussian_initialization():
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(7)
+        learned = LearnedQuery(7, init_std=0.02)
+    assert torch.count_nonzero(learned()) > 0
 
 
 def _subprocess_environment(repository: Path) -> dict[str, str]:

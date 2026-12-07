@@ -67,9 +67,8 @@ A boundary-query projection also runs once per group.
 
 `gain="scalar"` and `gain="vector"` create trainable gains. `gain=None`
 omits that parameter and uses identity gain. `bias=False` omits that
-parameter and adds zero. Query gains initialize to zero, query biases to
-a normal distribution with standard deviation 0.02, key gains to one and
-key biases to zero. `shared_gain` and `shared_bias` tie the corresponding
+parameter and adds zero. Query gains and biases initialize to zero. Key gains
+initialize to one and key biases to zero. `shared_gain` and `shared_bias` tie the corresponding
 query parameters across reads within a block. To tie gains across blocks too,
 assign the same parameter to their `query_gain` before creating the optimizer.
 An explicit route selects its own gain shape;

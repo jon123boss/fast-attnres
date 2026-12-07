@@ -155,13 +155,15 @@ def test_distinct_leaves_sharing_storage_and_prefix_traffic():
     pytest.param(8, 1, False, True, id="eight-singleton"),
     pytest.param(8, 6, True, True, id="eight-repeat"),
     pytest.param(8, 8, True, False, id="eight-unnormalized"),
+    pytest.param(6, 1, False, True, id="six-singleton-r128"),
+    pytest.param(6, 8, True, True, id="six-repeat-r128"),
 ])
 def test_real_shape_history_gradients(sites, s, repeat, rms):
     """A full H100 tile with sparse cotangents has a small, exact FP64 reference."""
     from attnres._kernels.idlr_block_training import train_source_block
 
     torch.manual_seed(7103)
-    n, d, r = 2048, 1024, 256
+    n, d, r = 2048, 1024, 128 if sites == 6 else 256
     idx = torch.tensor([0, 32, 511, 1024, 2047], device="cuda")
     def values():
         return torch.randn(n, d, device="cuda", dtype=torch.bfloat16, requires_grad=True)

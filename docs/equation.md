@@ -77,8 +77,9 @@ query = torch.nn.Parameter(
 output = attnres(sources, query)  # full-width BF16 output, [..., D]
 ```
 
-`attnres.modules.LearnedQuery(rank)` supplies a trainable static query. Move
-the module to CUDA BF16 before calling it:
+`attnres.modules.LearnedQuery(rank)` supplies a zero-initialized trainable
+static query. A positive `init_std` requests Gaussian initialization. Move
+the module to CUDA BF16 before using it.
 
 ```python
 from attnres import LearnedQuery, attnres

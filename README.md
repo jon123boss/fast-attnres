@@ -46,7 +46,7 @@ embedding. The tensor API remains `history, boundary = router(history, boundary,
 The query is `RMSNorm(a_i * boundary[..., -2*r:-r] + b_i)` and the key is
 `RMSNorm(key_gain * value[..., -r:] + key_bias)`. The adjacent slices require
 `D >= 2*r`. RMSNorm takes its mean over the rank. The default logit scale
-is 1. Each read learns its own bias and starts with zero query gain. Gains can
+is 1. Each read starts with zero query gain and zero bias. Gains can
 be scalar or vector. Use `shared_bias=True` for one static query per block,
 `shared_gain=True` to tie gains within a block, or assign
 `self.routers[1].query_gain = self.routers[0].query_gain` before constructing
@@ -275,7 +275,8 @@ query = torch.randn(rank, device="cuda", dtype=torch.bfloat16)
 output = attnres(source_list, query)  # [..., D], BF16
 ```
 
-For a trainable static query, use `LearnedQuery(rank)`:
+For a zero-initialized trainable static query, use `LearnedQuery(rank)`.
+Pass a positive `init_std` to request Gaussian initialization.
 
 ```python
 from attnres import LearnedQuery
