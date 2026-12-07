@@ -20,18 +20,19 @@ def _require_index(value, name: str) -> int:
 
 
 class LearnedQuery(nn.Module):
-    """A static trainable query vector."""
+    """A static trainable query vector that defaults to zero initialization."""
 
-    def __init__(self, rank: int, *, init_std: float = 0.02) -> None:
+    def __init__(self, rank: int, *, init_std: float = 0.0) -> None:
         super().__init__()
         rank = _require_index(rank, "rank")
         init_std = float(init_std)
         if rank < 1:
             raise ValueError("rank must be positive")
-        if not math.isfinite(init_std) or init_std <= 0:
-            raise ValueError("init_std must be finite and positive")
-        self.query = nn.Parameter(torch.empty(rank, dtype=torch.bfloat16))
-        nn.init.normal_(self.query, mean=0.0, std=init_std)
+        if not math.isfinite(init_std) or init_std < 0:
+            raise ValueError("init_std must be finite and nonnegative")
+        self.query = nn.Parameter(torch.zeros(rank, dtype=torch.bfloat16))
+        if init_std > 0:
+            nn.init.normal_(self.query, mean=0.0, std=init_std)
 
     def forward(self) -> torch.Tensor:
         """Return a BF16 query while preserving gradients to the parameter."""

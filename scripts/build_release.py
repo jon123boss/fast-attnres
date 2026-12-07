@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Build reproducible release artifacts for ``fast-attnres``.
 
-The installable wheel intentionally contains runtime code only.  The audited
-final-sweep reports live in ``results/final_sweep`` and are shipped as a
-separately named evidence archive, together with the source distribution and a
-SHA256 manifest. Historical compiled-step evidence remains available for
-reproducing v1 releases.
+The installable wheel intentionally contains runtime code only. The block6
+qualification for 2.2.1, historical final-sweep reports, and historical
+compiled-step reports ship in separate evidence archives for their releases,
+alongside the source distribution and a SHA256 manifest.
 All archive metadata is normalized after the PEP 517 build backend runs so the
 same source tree and ``SOURCE_DATE_EPOCH`` produce byte-identical files.
 """
@@ -30,6 +29,11 @@ import time
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 import zipfile
+
+if __package__:
+    from . import verify_block6_release
+else:
+    import verify_block6_release
 
 
 class ReleaseError(RuntimeError):
@@ -866,6 +870,58 @@ def write_sha256sums(paths: Sequence[Path], output_path: Path) -> Path:
     return Path(output_path)
 
 
+def _archive_historical_evidence(
+    root: Path,
+    evidence_dir: Path,
+    output: Path,
+    epoch: int,
+    *,
+    final: bool,
+    final_audit: dict | None,
+) -> None:
+    # Include attribution and reproduction inputs alongside the original reports.
+    evidence_support_files = (
+        "LICENSE",
+        "NOTICE",
+        "PROVENANCE.md",
+        "docs/compiled_step_results.md",
+        "configs/compiled_step_campaign.json",
+        "configs/compiled_step_campaign_manifest.json",
+    )
+    if final:
+        evidence_support_files = (
+            "LICENSE", "NOTICE", "PROVENANCE.md", "docs/release.md",
+            "docs/benchmark_results.md", "scripts/verify_final_release.py",
+        )
+    extra_files = [(root / relative, relative) for relative in evidence_support_files]
+    if final:
+        extra_files.extend(
+            (path, path.relative_to(root).as_posix())
+            for path in sorted((root / "results/multiquery_h100").rglob("*"))
+            if path.is_file()
+        )
+    if final_audit is not None:
+        from scripts.verify_idlr_release import (
+            INFERENCE, OPTIONAL_TERMS, ORACLE, ORACLE_SOURCE, RECEIPT, SOURCE_LIST, SOURCE_LIST_XML,
+        )
+        from scripts.verify_idlr_speed import SPEED
+        for relative in ("scripts/verify_idlr_release.py", "validation/frozen.json",
+                         "validation/frozen-2.1.0.json", ORACLE, ORACLE_SOURCE, RECEIPT,
+                         INFERENCE, OPTIONAL_TERMS, SOURCE_LIST, SOURCE_LIST_XML,
+                         "scripts/verify_idlr_speed.py", SPEED, "results/idlr_h100/README.md"):
+            extra_files.append((root / relative, relative))
+        audit_path = output.parent / "release-audit.json"
+        audit_path.write_text(json.dumps(final_audit, indent=2) + "\n")
+        extra_files.append((audit_path, "release-audit.json"))
+    create_evidence_archive(
+        evidence_dir,
+        output,
+        epoch,
+        archive_prefix="results/final_sweep" if final else COMPILED_STEP_ARCHIVE_PREFIX,
+        extra_files=extra_files,
+    )
+
+
 def build_release(
     root: Path,
     output_dir: Path,
@@ -879,11 +935,9 @@ def build_release(
 ) -> ReleaseArtifacts:
     """Build and return the complete release asset set.
 
-    The default CLI evidence directory is the final H100/B200 sweep.  When
-    that directory is selected, evidence verification is mandatory unless the
-    caller explicitly opts into a local smoke build with
-    ``verify_evidence=False``. Only the final sweep and the historical
-    compiled-step campaign are accepted.
+    Selecting ``results/final_sweep`` for 2.2.1 requires the block6 qualification.
+    Other versions retain the existing final-sweep verification and local
+    smoke-build option. The historical compiled-step campaign is also supported.
     """
 
     root = Path(root).resolve()
@@ -910,7 +964,20 @@ def build_release(
         )
     if manifest is not None and not authoritative:
         raise ReleaseError("campaign manifest requires the results/compiled_step evidence directory")
-    if verify_evidence and final:
+    metadata = _read_project_metadata(root)
+    block6 = final and metadata.version == verify_block6_release.RELEASE_VERSION
+    if block6 and not verify_evidence:
+        raise ReleaseError("the 2.2.1 block6 release requires evidence verification")
+    if block6 and output_dir.is_relative_to(root / verify_block6_release.EVIDENCE_DIR):
+        raise ReleaseError("output directory must not be inside the block6 qualification directory")
+    qualification = None
+    final_audit = None
+    if block6:
+        try:
+            qualification = verify_block6_release.verify_qualification(root)
+        except (OSError, ValueError, zipfile.BadZipFile) as exc:
+            raise ReleaseError(f"block6 qualification failed: {exc}") from exc
+    elif verify_evidence and final:
         try:
             from scripts.verify_final_release import verify_release
         except ModuleNotFoundError:
@@ -931,7 +998,6 @@ def build_release(
             campaign_manifest=manifest,
         )
     epoch_value = source_date_epoch(epoch)
-    metadata = _read_project_metadata(root)
     output_dir.mkdir(parents=True, exist_ok=True)
     try:
         output_dir.relative_to(evidence_dir)
@@ -953,58 +1019,35 @@ def build_release(
                 )
             os.replace(sdist, canonical_sdist)
             sdist = canonical_sdist
-        if final and verify_evidence:
+        if final_audit is not None:
             from scripts.verify_idlr_release import RELEASE_VERSION, verify_archive, verify_source
 
             verify_archive(root, wheel, verify_source(root), version=RELEASE_VERSION)
 
         evidence_name = f"{metadata.artifact_stem}-evidence.tar.gz"
         evidence = staging / evidence_name
-        # The evidence tarball is a standalone release asset.  Keep its
-        # attribution, provenance, result narrative, and sealed launch
-        # configs beside the raw reports so extraction does not depend on the
-        # wheel, sdist, or a live repository checkout.
-        evidence_support_files = (
-            "LICENSE",
-            "NOTICE",
-            "PROVENANCE.md",
-            "docs/compiled_step_results.md",
-            "configs/compiled_step_campaign.json",
-            "configs/compiled_step_campaign_manifest.json",
-        )
-        if final:
-            evidence_support_files = (
-                "LICENSE", "NOTICE", "PROVENANCE.md", "docs/release.md",
-                "docs/benchmark_results.md", "scripts/verify_final_release.py",
+        if qualification is not None:
+            try:
+                audit = verify_block6_release.verify_release_wheel(wheel, qualification)
+            except (OSError, ValueError, zipfile.BadZipFile) as exc:
+                raise ReleaseError(f"block6 release wheel verification failed: {exc}") from exc
+            entries = [
+                _tar_entry_from_path(_regular_file(root / name, name), name, epoch_value)
+                for name in ("LICENSE", "NOTICE", "scripts/verify_block6_release.py")
+            ]
+            entries.extend(
+                _TarEntry(name, "file", 0o644, data)
+                for name, data in qualification.evidence_files.items()
             )
-        extra_files = [(root / relative, relative) for relative in evidence_support_files]
-        if final:
-            extra_files.extend(
-                (path, path.relative_to(root).as_posix())
-                for path in sorted((root / "results/multiquery_h100").rglob("*"))
-                if path.is_file()
+            entries.append(
+                _TarEntry("release-audit.json", "file", 0o644,
+                          (json.dumps(audit, indent=2) + "\n").encode())
             )
-        if final and verify_evidence:
-            from scripts.verify_idlr_release import (
-                INFERENCE, OPTIONAL_TERMS, ORACLE, ORACLE_SOURCE, RECEIPT, SOURCE_LIST, SOURCE_LIST_XML,
+            _write_tar_gz(evidence, entries, epoch_value)
+        else:
+            _archive_historical_evidence(
+                root, evidence_dir, evidence, epoch_value, final=final, final_audit=final_audit,
             )
-            from scripts.verify_idlr_speed import SPEED
-            for relative in ("scripts/verify_idlr_release.py", "validation/frozen.json",
-                             "validation/frozen-2.1.0.json", ORACLE, ORACLE_SOURCE, RECEIPT,
-                             INFERENCE, OPTIONAL_TERMS, SOURCE_LIST, SOURCE_LIST_XML,
-                             "scripts/verify_idlr_speed.py", SPEED, "results/idlr_h100/README.md"):
-                extra_files.append((root / relative, relative))
-            audit_path = staging / "release-audit.json"
-            audit_path.write_text(json.dumps(final_audit, indent=2) + "\n")
-            extra_files.append((audit_path, "release-audit.json"))
-        archive_prefix = "results/final_sweep" if final else COMPILED_STEP_ARCHIVE_PREFIX
-        create_evidence_archive(
-            evidence_dir,
-            evidence,
-            epoch_value,
-            archive_prefix=archive_prefix,
-            extra_files=extra_files,
-        )
 
         checksums = staging / "SHA256SUMS"
         write_sha256sums((wheel, sdist, evidence), checksums)
@@ -1085,7 +1128,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--skip-evidence-audit",
         action="store_true",
-        help="skip compiled-step evidence audit (local smoke build only)",
+        help="skip historical evidence audits for a local smoke build",
     )
     return parser
 

@@ -1,5 +1,24 @@
 # Releasing Fast-AttnRes
 
+Version 2.2.1 adds six-read grouped backward for aligned IDLR blocks and
+zero-initialized learned queries. Its [qualification record](../results/idlr_h100/block6-qualification/qualification.json)
+ties the wheel to the tested H100 runtime and records production-shape parity,
+optimizer timings and a compiled evaluation check. The v2.2.0 tag preserves
+the earlier runtime, audit and evidence.
+
+Build 2.2.1 from its exact release commit using the protected release workflow.
+Run the CPU suite and verify the new qualification before creating the tag.
+
+```bash
+python -m pytest -m "not cuda" -q
+SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)" \
+  python scripts/build_release.py --output-dir dist/release --evidence-dir results/final_sweep
+python -m twine check dist/release/*.whl dist/release/fast_attnres-2.2.1.tar.gz
+(cd dist/release && shasum -a 256 -c SHA256SUMS)
+```
+
+## Historical v2.2.0 release
+
 Version 2.2.0 adds input-dependent low-rank Attention Residuals with configurable
 query and key transforms. The release verifies the runtime against the measured
 IDLR wheel, including the H100 FP64 training and source-list gradient checks.

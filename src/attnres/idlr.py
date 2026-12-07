@@ -123,8 +123,9 @@ class IDLRBlock(nn.Module):
 
     Boundary queries share the raw write present at group entry. Latest and
     value queries select their inputs as the group advances. Each read has its
-    own static bias and zero-initialized query gain by default. Set shared_gain or shared_bias to tie that parameter within
-    this group. Parameters may also be tied across module instances.
+    own zero-initialized query gain and bias by default. Set shared_gain or
+    shared_bias to tie that parameter within this group. Parameters may also
+    be tied across module instances.
     """
 
     def __init__(self, rank: int, reads: int = 4, *, vector_gain: bool = False,
@@ -165,7 +166,7 @@ class IDLRBlock(nn.Module):
         if self.query_gain is not None:
             nn.init.zeros_(self.query_gain)
         if self.query_bias is not None:
-            nn.init.normal_(self.query_bias, std=.02)
+            nn.init.zeros_(self.query_bias)
         if self.key_gain is not None:
             nn.init.ones_(self.key_gain)
         if self.key_bias is not None:
@@ -357,7 +358,7 @@ class IDLRBlock(nn.Module):
         """Run the sublayers and return (new history, last raw writer output).
 
         strategy="direct" recomputes each read with attnres_routed.
-        Training and gradient-enabled calls always use direct reads.
+        Compiled training uses fused block reads for eligible CUDA inputs.
         In inference, strategy="two_phase" batches the historical reads.
         "auto" uses two-phase inference for measured H100 shapes and
         otherwise uses the direct implementation within its supported envelope.
@@ -372,7 +373,8 @@ class IDLRBlock(nn.Module):
         contiguous = history.is_contiguous() if packed else all(v.is_contiguous() for v in history)
         if (torch.compiler.is_compiling() and self.training and torch.is_grad_enabled()
                 and self.key_projection is None and strategy != "direct" and history_mode == "block"
-                and self.reads in (4, 8) and count <= 16 and self.rank <= width <= 1536
+                and (self.reads in (4, 8) or (self.reads == 6 and not packed))
+                and count <= 16 and self.rank <= width <= 1536
                 and self.rank <= 256 and first_value.numel() >= 64*width and contiguous
                 and (self.key_gain is None or (self.key_gain.is_contiguous() and self.key_gain.device == first_value.device))
                 and (self.key_bias is None or (self.key_bias.is_contiguous() and self.key_bias.device == first_value.device))

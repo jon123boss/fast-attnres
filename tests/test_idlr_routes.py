@@ -14,11 +14,23 @@ def test_route_parameters_and_default_checkpoint():
                          key=IDLRRoute(source="value"), shared_bias=True)
     expected = {"query_gain": (B, R), "query_bias": (1, R), "key_gain": (), "key_bias": (R,)}
     assert {k: tuple(v.shape) for k, v in legacy.state_dict().items()} == expected
+    assert legacy.query_bias.requires_grad
+    assert torch.count_nonzero(legacy.query_bias) == 0
+    assert torch.count_nonzero(legacy.key_bias) == 0
+    with torch.no_grad():
+        legacy.query_bias.fill_(0.25)
+        legacy.key_bias.fill_(-0.5)
     explicit.load_state_dict(legacy.state_dict(), strict=True)
+    torch.testing.assert_close(explicit.query_bias, legacy.query_bias)
+    torch.testing.assert_close(explicit.key_bias, legacy.key_bias)
+    explicit.reset_parameters()
+    assert torch.count_nonzero(explicit.query_bias) == 0
+    assert torch.count_nonzero(explicit.key_bias) == 0
     disabled = IDLRRoute(gain=None, bias=False)
     assert not list(IDLRBlock(R, B, query=disabled, key=disabled).parameters())
     static = IDLRBlock(R, query=IDLRRoute(source="static"), key=disabled)
     assert set(static.state_dict()) == {"query_bias"}
+    assert torch.count_nonzero(static.query_bias) == 0
     for source in ("boundary", "latest", "static"):
         with pytest.raises(ValueError, match="query-only"):
             IDLRBlock(R, key=IDLRRoute(source=source))
@@ -277,8 +289,8 @@ def test_scalar_query_gain_matches_fp64(bias_mode):
     router = IDLRBlock(rank, 4, query=IDLRRoute(gain="scalar", bias=bias_mode != "absent"))
     with torch.no_grad():
         router.query_gain.copy_(torch.tensor([[0.], [1.], [-.75], [.01]]))
-        if bias_mode == "zero":
-            router.query_bias.zero_()
+        if bias_mode == "learned":
+            router.query_bias.normal_(std=0.02)
     z = torch.randn(64, d, dtype=torch.bfloat16)
     actual = router._query_features(z)
     cotangent = torch.randn_like(actual)

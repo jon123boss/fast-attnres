@@ -28,6 +28,35 @@ under `model.eval()` and `torch.inference_mode()`. For a plain RMS key, pass
 `key=IDLRRoute(gain=None, bias=False)`. Add `rms_norm=False` to use the raw
 slice. Each side can set these three options independently.
 
+## Partitioning by block count
+
+For `L` sublayers and `B` history blocks, block `j` ends after
+`ceil(j * L / B)` writes. Build each router with its group's read count.
+`IDLRState` carries the final raw write into the next group, so the query
+boundary follows the partition. With 48 writes, eight blocks give six reads
+per group. Twelve blocks give four reads per group.
+
+```python
+from torch import nn
+from attnres import IDLRBlock, IDLRState
+
+# In __init__, with 1 <= num_blocks <= len(sublayers)
+ends = [(len(sublayers) * j + num_blocks - 1) // num_blocks
+        for j in range(1, num_blocks + 1)]
+self.sublayer_groups = nn.ModuleList(
+    nn.ModuleList(sublayers[start:end])
+    for start, end in zip([0, *ends[:-1]], ends)
+)
+self.routers = nn.ModuleList(
+    IDLRBlock(rank=rank, reads=len(group)) for group in self.sublayer_groups
+)
+
+# In forward
+state = IDLRState.from_embedding(embedding, storage="list")
+for router, group in zip(self.routers, self.sublayer_groups):
+    state = router.step(state, group)
+```
+
 ## Block route configuration
 
 `IDLRBlock(rank, reads, query=IDLRRoute(...), key=IDLRRoute(...))` registers
@@ -67,9 +96,8 @@ A boundary-query projection also runs once per group.
 
 `gain="scalar"` and `gain="vector"` create trainable gains. `gain=None`
 omits that parameter and uses identity gain. `bias=False` omits that
-parameter and adds zero. Query gains initialize to zero, query biases to
-a normal distribution with standard deviation 0.02, key gains to one and
-key biases to zero. `shared_gain` and `shared_bias` tie the corresponding
+parameter and adds zero. Query gains and biases initialize to zero. Key gains
+initialize to one and key biases to zero. `shared_gain` and `shared_bias` tie the corresponding
 query parameters across reads within a block. To tie gains across blocks too,
 assign the same parameter to their `query_gain` before creating the optimizer.
 An explicit route selects its own gain shape;

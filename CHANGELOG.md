@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.1
+
+- Initialize learned IDLR query biases and standalone `LearnedQuery` vectors
+  to zero. Use a positive `LearnedQuery(init_std=...)` for Gaussian
+  initialization.
+- Support six-read compiled IDLR blocks with native source lists. The
+  width-1024, rank-128 path shares one history-gradient reduction across the
+  block.
+
 ## 2.2.0
 
 - Add `IDLRBlock`, `IDLRRoute` and `IDLRState` for input-dependent low-rank

@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "release_version": "2.2.1",
+  "tested_wheel": {
+    "version": "2.2.0+block6",
+    "sha256": "0c9ef2f59978a212bb141b8bde06e22138ecef3588f87a73f1f7f3a628eac883"
+  },
+  "benchmark": {
+    "gpu": "NVIDIA H100 80GB HBM3",
+    "batch_shape_per_microbatch": [
+      16,
+      2048
+    ],
+    "tokens_per_update": 262144,
+    "data_on_gpu": true,
+    "first_microbatch_absolute_loss_difference": 3.814697265625e-05,
+    "first_microbatch_relative_gradient_l2_errors": {
+      "gain": 0.008748937398195267,
+      "bias": 0.005267333704978228,
+      "backbone": 0.00682127196341753
+    },
+    "runs": [
+      {
+        "arm": "boundary-aligned-zero-ab-direct",
+        "first_microbatch_loss": 11.729588508605957,
+        "step_losses": [
+          11.721699476242065,
+          11.72100281715393,
+          11.719908714294434
+        ],
+        "optimizer_step_seconds": [
+          3.2253833268769085,
+          3.2190206749364734,
+          3.2194600659422576
+        ],
+        "median_seconds": 3.2194600659422576,
+        "peak_allocated_gib": 47.17107391357422,
+        "grouped_reductions_per_backward": 0
+      },
+      {
+        "arm": "boundary-aligned-zero-ab",
+        "first_microbatch_loss": 11.7295503616333,
+        "step_losses": [
+          11.721701860427856,
+          11.720954060554504,
+          11.719911694526672
+        ],
+        "optimizer_step_seconds": [
+          3.0570442320313305,
+          3.0513988099992275,
+          3.058039571158588
+        ],
+        "median_seconds": 3.0570442320313305,
+        "peak_allocated_gib": 42.08868217468262,
+        "grouped_reductions_per_backward": 8
+      }
+    ],
+    "direct_to_grouped_step_ratio": 1.0531283885948244
+  },
+  "parity": {
+    "gpu": "NVIDIA H100 80GB HBM3",
+    "tokens": 32768,
+    "width": 1024,
+    "rank": 128,
+    "reads": 6,
+    "passed": true,
+    "cases": [
+      {
+        "sources": 1,
+        "zero_ab": true,
+        "grouped_reductions": 1,
+        "forward_reads": 5,
+        "passed": true
+      },
+      {
+        "sources": 1,
+        "zero_ab": false,
+        "grouped_reductions": 1,
+        "forward_reads": 5,
+        "passed": true
+      },
+      {
+        "sources": 8,
+        "zero_ab": true,
+        "grouped_reductions": 1,
+        "forward_reads": 6,
+        "passed": true
+      },
+      {
+        "sources": 8,
+        "zero_ab": false,
+        "grouped_reductions": 1,
+        "forward_reads": 6,
+        "passed": true
+      }
+    ]
+  },
+  "eval_smoke": {
+    "batch": [
+      16,
+      2048
+    ],
+    "compiled": true,
+    "grad_enabled": false,
+    "finite": true
+  }
+}

@@ -551,7 +551,8 @@ class SourceRead(torch.autograd.Function):
         return dp, dp if ctx.added else None, dq, da, db, None, None, None, grad_mix if ctx.grouped else None, coeffs, *dh
 
 
-def train_source_block(history, queries, gain, bias, layers, eps, scale, *, rms_norm=True, query_at=None):
+def train_source_block(history, queries, gain, bias, layers, eps, scale, *,
+                       rms_norm=True, query_at=None, group_history_grad=True):
     """Train a block directly on 1–16 contiguous BF16 source tensors, retaining their identities."""
     if not isinstance(history, tuple) or not 1 <= len(history) <= 16:
         raise ValueError("expected a tuple of 1 to 16 source tensors")
@@ -566,8 +567,9 @@ def train_source_block(history, queries, gain, bias, layers, eps, scale, *, rms_
     n = flat[0].shape[0]
     gain, bias = _parameter_views(gain, bias, n, d, r, rms_norm)
     queries = queries.expand(len(layers), n, r)
-    grouped = (query_at is None and len(layers) in (4, 8) and len(history) <= 12
-               and (n, d, r) == (2048, 1024, 256))
+    release_shape = len(layers) in (4, 8) and len(history) <= 12 and (n, d, r) == (2048, 1024, 256)
+    aligned_block = len(layers) == 6 and len(history) <= 9 and n >= 64 and (d, r) == (1024, 128)
+    grouped = group_history_grad and query_at is None and (release_shape or aligned_block)
     edges = None
     if grouped:
         queries = queries.contiguous()

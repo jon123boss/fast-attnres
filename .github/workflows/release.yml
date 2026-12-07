@@ -87,11 +87,12 @@ jobs:
           SOURCE_DATE_EPOCH="$epoch" python scripts/build_release.py \
             --output-dir "$release_dir" \
             --evidence-dir results/final_sweep
-          RELEASE_DIR="$release_dir" python - <<'PY'
+          release_version="$(RELEASE_DIR="$release_dir" python - <<'PY'
           import hashlib
           import os
           from pathlib import Path
           import re
+          import sys
           import tomllib
 
           release_dir = Path(os.environ["RELEASE_DIR"])
@@ -121,10 +122,13 @@ jobs:
           )
           if checksums.read_text(encoding="ascii") != expected_checksums:
               raise SystemExit("SHA256SUMS does not describe the three release payloads")
-          print("verified release assets:", ", ".join(sorted(actual_names)))
+          print("verified release assets:", ", ".join(sorted(actual_names)), file=sys.stderr)
+          print(version)
           PY
+          )"
           (cd "$release_dir" && sha256sum -c SHA256SUMS)
-          RELEASE_DIR="$release_dir" python - <<'PY'
+          if [[ "$release_version" != "2.2.1" ]]; then
+            RELEASE_DIR="$release_dir" python - <<'PY'
           import os
           import tarfile
           from pathlib import Path
@@ -149,6 +153,30 @@ jobs:
               raise SystemExit("unrelated timing evidence entered the release archive")
           print("verified final sweep evidence archive")
           PY
+          else
+            EVIDENCE_ARCHIVE="$release_dir/fast-attnres-$release_version-evidence.tar.gz" python - <<'PY'
+          import os
+          import tarfile
+
+          required_files = {
+              "LICENSE",
+              "NOTICE",
+              "release-audit.json",
+              "results/idlr_h100/block6-qualification/qualification.json",
+              "results/idlr_h100/block6-qualification/fast_attnres-2.2.0+block6-py3-none-any.whl",
+              "scripts/verify_block6_release.py",
+          }
+          with tarfile.open(os.environ["EVIDENCE_ARCHIVE"], mode="r:gz") as archive:
+              members = archive.getmembers()
+          if (
+              {member.name for member in members} != required_files
+              or len(members) != len(required_files)
+              or any(not member.isfile() for member in members)
+          ):
+              raise SystemExit("2.2.1 evidence archive must contain exactly the six required regular files")
+          print("verified 2.2.1 evidence archive")
+          PY
+          fi
           # Twine must inspect only the two installable distributions. The
           # evidence archive deliberately also ends in .tar.gz.
           pypi_dir="${RUNNER_TEMP}/fast-attnres-pypi"
