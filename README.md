@@ -3,11 +3,11 @@
 ## Installation
 
 ```bash
-python -m pip install "fast-attnres==2.2.0"
+python -m pip install "fast-attnres==2.2.1"
 ```
 
 Fast-AttnRes 2.2 adds block IDLR-AttnRes and the configurable
-[routing API](https://github.com/jon123boss/fast-attnres/blob/v2.2.0/docs/dynamic_routing.md).
+[routing API](https://github.com/jon123boss/fast-attnres/blob/v2.2.1/docs/dynamic_routing.md).
 It includes standard, sliced, multi-query and selected-query reads.
 
 ## Block IDLR-AttnRes
@@ -16,6 +16,8 @@ It includes standard, sliced, multi-query and selected-query reads.
 Each sublayer takes its routed input and returns a raw residual write. Register
 one router per group when constructing the model. Reusing a route configuration
 creates separate query and key parameters in every group.
+The [block count](docs/dynamic_routing.md#partitioning-by-block-count) determines
+the groups and their query boundaries.
 
 ```python
 from torch import nn
@@ -73,11 +75,11 @@ and runs before the affine transform. See the [source and scheduling
 reference](docs/dynamic_routing.md#block-route-configuration) for static,
 boundary, latest-write and value-summary queries.
 
-Training uses direct reads. Compile the model with `torch.compile(model)` to
-use the fused H100 block training kernel at supported four- and eight-read sizes.
-With boundary or static queries, 2,048 tokens, width 1,024, rank 256 and up to
-12 completed contiguous sources, the native source-list kernel uses one history
-gradient reduction per four- or eight-read group.
+Compile the model with `torch.compile(model)` to use the fused H100 block
+trainer at supported four- and eight-read sizes, or at six reads with a native
+source list. The six-read path shares one history-gradient reduction at width
+1,024 and rank 128. The H100 qualification covers 32,768 tokens per microbatch.
+[Six-read qualification](results/idlr_h100/block6-qualification/qualification.json)
 
 For inference, call `model.eval()` and enter
 `torch.inference_mode()`. The default `strategy="auto"` selects
@@ -161,7 +163,7 @@ Install the release with the pinned CUDA runtime:
 
 ```bash
 python -m pip install --index-url https://download.pytorch.org/whl/cu126 torch==2.13.0
-python -m pip install "fast-attnres[cuda]==2.2.0"
+python -m pip install "fast-attnres[cuda]==2.2.1"
 ```
 
 For development, clone the repository and run `python -m pip install -e ".[cuda]"`.

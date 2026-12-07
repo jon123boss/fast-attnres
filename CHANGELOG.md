@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.1
 
 - Initialize learned IDLR query biases and standalone `LearnedQuery` vectors
   to zero. Use a positive `LearnedQuery(init_std=...)` for Gaussian
