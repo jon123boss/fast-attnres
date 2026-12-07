@@ -151,6 +151,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
@@ -173,12 +174,19 @@ jobs:
           set -euo pipefail
           python -m pytest tests/test_benchmark.py tests/test_production_ladder_configs.py \
             tests/test_plot_compiled_step_sweep.py -q
-      - name: Reproduce the final H100 and B200 audit
+      - name: Verify the current H100 block6 qualification
+        run: python scripts/verify_block6_release.py
+      - name: Reproduce the historical H100 and B200 audit
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           MPLBACKEND: Agg
         run: |
-          python scripts/verify_final_release.py --work "${RUNNER_TEMP}/final-release"
+          set -euo pipefail
+          historical="${RUNNER_TEMP}/fast-attnres-v2.2.0"
+          mkdir -p "$historical"
+          git archive 8ca3bdf26b55a3f182713a8baee971aca9eb4f0c | tar -x -C "$historical"
+          cd "$historical"
+          PYTHONPATH=src:. python scripts/verify_final_release.py --work "${RUNNER_TEMP}/final-release"
 
   package:
     name: Build and install distributions

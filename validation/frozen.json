@@ -1,5 +1,5 @@
 {
-  ".github/workflows/ci.yml": "f4e3b49155836985d95ebfe42181d231ec006c036a6d1bbbb7eac780b2f44441",
+  ".github/workflows/ci.yml": "1a6315b9ae58b76c4aaf8b61b27ddb5c9681ed635ac36682282aa0fa85a1660b",
   ".github/workflows/release.yml": "647cf3c93fd3f7af8ccd49a87dec2fe2a59de4a009767bea22cd650f80d641bb",
   ".gitignore": "b85f984bb12f0c59ed60e94b7992e737ca32d0242cb9e6bd68d89dd0580aacc2",
   "CHANGELOG.md": "0cbe6b7db5d80b4e56bcf28a1eaa06946567a03622a35dadf4e9dd221c94cfd8",
