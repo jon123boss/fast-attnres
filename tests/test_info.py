@@ -4,6 +4,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
+
 import torch
 
 import attnres as package
@@ -14,7 +19,8 @@ from attnres.modules import LearnedQuery as ModuleLearnedQuery
 def test_root_exports_learned_query_and_version_without_shadowing_function():
     assert LearnedQuery is ModuleLearnedQuery
     assert package.LearnedQuery is LearnedQuery
-    assert __version__ == "2.2.1"
+    pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    assert __version__ == tomllib.loads(pyproject.read_text())["project"]["version"]
     assert package.__version__ == __version__
     assert callable(attnres)
     assert attnres is package.attnres
