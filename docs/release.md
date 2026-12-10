@@ -1,21 +1,27 @@
 # Releasing Fast-AttnRes
 
-Version 2.2.1 adds six-read grouped backward for aligned IDLR blocks and
-zero-initialized learned queries. Its [qualification record](../results/idlr_h100/block6-qualification/qualification.json)
-ties the wheel to the tested H100 runtime and records production-shape parity,
-optimizer timings and a compiled evaluation check. The v2.2.0 tag preserves
-the earlier runtime, audit and evidence.
+Version 2.2.2 enables grouped IDLR training across widths, ranks, and read
+counts. Its [H100 qualification](../results/idlr_h100/general-shapes-qualification.json)
+records forward and backward parity, a sweep over five shapes, and matched
+1B training steps. The release builder checks the wheel against the measured
+package with only the runtime version changed.
 
-Build 2.2.1 from its exact release commit using the protected release workflow.
-Run the CPU suite and verify the new qualification before creating the tag.
+Build 2.2.2 from its exact release commit using the protected release workflow.
+Run the CPU suite and verify the qualification before creating the tag.
 
 ```bash
 python -m pytest -m "not cuda" -q
 SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)" \
   python scripts/build_release.py --output-dir dist/release --evidence-dir results/final_sweep
-python -m twine check dist/release/*.whl dist/release/fast_attnres-2.2.1.tar.gz
+python -m twine check dist/release/*.whl dist/release/fast_attnres-2.2.2.tar.gz
 (cd dist/release && shasum -a 256 -c SHA256SUMS)
 ```
+
+## Historical v2.2.1 release
+
+Version 2.2.1 adds six-read grouped backward for aligned IDLR blocks and
+zero-initialized learned queries. Its [H100 qualification](../results/idlr_h100/block6-qualification/qualification.json)
+records production-shape parity, optimizer timings and a compiled evaluation check.
 
 ## Historical v2.2.0 release
 

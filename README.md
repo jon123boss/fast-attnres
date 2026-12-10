@@ -3,11 +3,11 @@
 ## Installation
 
 ```bash
-python -m pip install "fast-attnres==2.2.1"
+python -m pip install "fast-attnres==2.2.2"
 ```
 
 Fast-AttnRes 2.2 adds block IDLR-AttnRes and the configurable
-[routing API](https://github.com/jon123boss/fast-attnres/blob/v2.2.1/docs/dynamic_routing.md).
+[routing API](https://github.com/jon123boss/fast-attnres/blob/v2.2.2/docs/dynamic_routing.md).
 It includes standard, sliced, multi-query and selected-query reads.
 
 ## Block IDLR-AttnRes
@@ -163,7 +163,7 @@ Install the release with the pinned CUDA runtime:
 
 ```bash
 python -m pip install --index-url https://download.pytorch.org/whl/cu126 torch==2.13.0
-python -m pip install "fast-attnres[cuda]==2.2.1"
+python -m pip install "fast-attnres[cuda]==2.2.2"
 ```
 
 For development, clone the repository and run `python -m pip install -e ".[cuda]"`.

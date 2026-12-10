@@ -127,7 +127,7 @@ jobs:
           PY
           )"
           (cd "$release_dir" && sha256sum -c SHA256SUMS)
-          if [[ "$release_version" != "2.2.1" ]]; then
+          if [[ "$release_version" != "2.2.1" && "$release_version" != "2.2.2" ]]; then
             RELEASE_DIR="$release_dir" python - <<'PY'
           import os
           import tarfile
@@ -154,18 +154,20 @@ jobs:
           print("verified final sweep evidence archive")
           PY
           else
-            EVIDENCE_ARCHIVE="$release_dir/fast-attnres-$release_version-evidence.tar.gz" python - <<'PY'
+            EVIDENCE_ARCHIVE="$release_dir/fast-attnres-$release_version-evidence.tar.gz" RELEASE_VERSION="$release_version" python - <<'PY'
           import os
           import tarfile
 
-          required_files = {
-              "LICENSE",
-              "NOTICE",
-              "release-audit.json",
-              "results/idlr_h100/block6-qualification/qualification.json",
-              "results/idlr_h100/block6-qualification/fast_attnres-2.2.0+block6-py3-none-any.whl",
-              "scripts/verify_block6_release.py",
-          }
+          version = os.environ["RELEASE_VERSION"]
+          required_files = {"LICENSE", "NOTICE", "release-audit.json"}
+          if version == "2.2.2":
+              required_files.add("results/idlr_h100/general-shapes-qualification.json")
+          else:
+              required_files.update({
+                  "results/idlr_h100/block6-qualification/qualification.json",
+                  "results/idlr_h100/block6-qualification/fast_attnres-2.2.0+block6-py3-none-any.whl",
+                  "scripts/verify_block6_release.py",
+              })
           with tarfile.open(os.environ["EVIDENCE_ARCHIVE"], mode="r:gz") as archive:
               members = archive.getmembers()
           if (
@@ -173,8 +175,8 @@ jobs:
               or len(members) != len(required_files)
               or any(not member.isfile() for member in members)
           ):
-              raise SystemExit("2.2.1 evidence archive must contain exactly the six required regular files")
-          print("verified 2.2.1 evidence archive")
+              raise SystemExit(f"{version} evidence archive must contain exactly the required regular files")
+          print(f"verified {version} evidence archive")
           PY
           fi
           # Twine must inspect only the two installable distributions. The

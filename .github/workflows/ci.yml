@@ -174,8 +174,13 @@ jobs:
           set -euo pipefail
           python -m pytest tests/test_benchmark.py tests/test_production_ladder_configs.py \
             tests/test_plot_compiled_step_sweep.py -q
-      - name: Verify the current H100 block6 qualification
-        run: python scripts/verify_block6_release.py
+      - name: Verify the v2.2.1 H100 block6 qualification
+        run: |
+          set -euo pipefail
+          historical="${RUNNER_TEMP}/fast-attnres-v2.2.1"
+          mkdir -p "$historical"
+          git archive 575bd46c3b564b139df1a17540bfefa2930589e0 src/attnres results/idlr_h100/block6-qualification | tar -x -C "$historical"
+          python scripts/verify_block6_release.py --root "$historical"
       - name: Reproduce the historical H100 and B200 audit
         env:
           PYTHONDONTWRITEBYTECODE: "1"

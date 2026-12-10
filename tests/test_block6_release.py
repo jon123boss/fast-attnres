@@ -1,7 +1,10 @@
 """Regression checks for the protected block6 release gate."""
 
+import io
 import json
 import shutil
+import subprocess
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -10,6 +13,17 @@ from scripts import build_release
 from scripts import verify_block6_release as block6
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope="session")
+def v221_runtime(tmp_path_factory):
+    root = tmp_path_factory.mktemp("fast-attnres-v221")
+    archive = subprocess.check_output(
+        ["git", "archive", "575bd46c3b564b139df1a17540bfefa2930589e0", "src/attnres"], cwd=ROOT
+    )
+    with tarfile.open(fileobj=io.BytesIO(archive)) as stream:
+        stream.extractall(root, filter="data")
+    return root / "src/attnres"
 
 
 @pytest.fixture
@@ -77,9 +91,9 @@ def test_parity_requires_four_distinct_cases(receipt):
         ("src/attnres/unmeasured.py", "checkout package inventory differs"),
     ],
 )
-def test_qualification_is_bound_to_tested_wheel_and_runtime(tmp_path, name, error):
+def test_qualification_is_bound_to_tested_wheel_and_runtime(tmp_path, v221_runtime, name, error):
     shutil.copytree(ROOT / block6.EVIDENCE_DIR, tmp_path / block6.EVIDENCE_DIR)
-    shutil.copytree(ROOT / "src/attnres", tmp_path / "src/attnres")
+    shutil.copytree(v221_runtime, tmp_path / "src/attnres")
     qualification = block6.verify_qualification(tmp_path)
     assert qualification.audit["tested_wheel"]["version"] == "2.2.0+block6"
     with (tmp_path / name).open("ab") as stream:
@@ -88,9 +102,10 @@ def test_qualification_is_bound_to_tested_wheel_and_runtime(tmp_path, name, erro
         block6.verify_qualification(tmp_path)
 
 
-def test_protected_release_rejects_skip_evidence_audit(tmp_path):
+@pytest.mark.parametrize("version", ["2.2.1", "2.2.2"])
+def test_protected_release_rejects_skip_evidence_audit(tmp_path, version):
     (tmp_path / "pyproject.toml").write_text(
-        '[project]\nname = "fast-attnres"\nversion = "2.2.1"\n', encoding="utf-8"
+        f'[project]\nname = "fast-attnres"\nversion = "{version}"\n', encoding="utf-8"
     )
     with pytest.raises(build_release.ReleaseError, match="requires evidence verification"):
         build_release.build_release(

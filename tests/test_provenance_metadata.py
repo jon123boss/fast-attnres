@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from attnres import __version__
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -18,7 +20,7 @@ def test_citation_file_has_verified_public_identity():
     assert "title: Fast Attention Residuals" in citation
     assert "type: software" in citation
     assert "license: MIT" in citation
-    assert "version: 2.2.1" in citation
+    assert f"version: {__version__}" in citation
     assert "family-names: Su" in citation
     assert "given-names: Jonathan" in citation
     assert "2607.09694" in citation

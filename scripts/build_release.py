@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Build reproducible release artifacts for ``fast-attnres``.
 
-The installable wheel intentionally contains runtime code only. The block6
-qualification for 2.2.1, historical final-sweep reports, and historical
-compiled-step reports ship in separate evidence archives for their releases,
+The installable wheel intentionally contains runtime code only. Qualification
+receipts and historical benchmark reports ship in separate evidence archives,
 alongside the source distribution and a SHA256 manifest.
 All archive metadata is normalized after the PEP 517 build backend runs so the
 same source tree and ``SOURCE_DATE_EPOCH`` produce byte-identical files.
@@ -16,6 +15,7 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -922,6 +922,73 @@ def _archive_historical_evidence(
     )
 
 
+GENERAL_SHAPES_EVIDENCE = "results/idlr_h100/general-shapes-qualification.json"
+
+
+def _archive_general_shapes_evidence(root: Path, wheel: Path, output: Path, epoch: int) -> None:
+    receipt = _regular_file(root / GENERAL_SHAPES_EVIDENCE, "IDLR H100 qualification").read_bytes()
+    record = json.loads(receipt)
+    version = record["release_version"]
+    tested = record["tested_version"]
+    if (
+        record["schema"] != "attnres.general_shapes_qualification.v1"
+        or version != "2.2.2"
+        or tested != "2.2.2.dev0"
+        or not re.fullmatch(r"[a-f0-9]{40}", record["tested_source_commit"])
+        or "H100" not in record["environment"]["cuda_device_name"]
+    ):
+        raise ReleaseError("invalid IDLR H100 qualification metadata")
+    cases = record["parity"]
+    if not all(case["passed"] for case in cases) or not any(
+        case["compiled"]
+        and (case["rows"], case["width"], case["rank"], case["reads"]) == (8192, 1536, 384, 6)
+        for case in cases
+    ):
+        raise ReleaseError("IDLR qualification requires compiled 1B forward and backward parity")
+    training = record["training"]
+    samples = training["step_seconds"]
+    if (
+        training["tokens_per_update"] != 32768
+        or samples.keys() != {"direct", "grouped", "sliced", "standard"}
+        or any(
+            len(steps) != 36 or any(not math.isfinite(step) or step <= 0 for step in steps)
+            for steps in samples.values()
+        )
+    ):
+        raise ReleaseError("IDLR qualification requires the four complete 1B timing arms")
+
+    wheel_data = wheel.read_bytes()
+    package = verify_block6_release._wheel_sources(wheel_data, version)
+    init = "attnres/__init__.py"
+    version_line = f'__version__ = "{version}"'.encode()
+    if package[init].count(version_line) != 1:
+        raise ReleaseError("IDLR release wheel has an unexpected runtime version declaration")
+    package[init] = package[init].replace(version_line, f'__version__ = "{tested}"'.encode())
+    measured_hashes = record["tested_package_sha256"]
+    actual_hashes = {name: hashlib.sha256(data).hexdigest() for name, data in package.items()}
+    if actual_hashes != measured_hashes:
+        changed = sorted(
+            name for name in actual_hashes.keys() | measured_hashes.keys()
+            if actual_hashes.get(name) != measured_hashes.get(name)
+        )
+        raise ReleaseError(f"release code differs from the H100-tested package: {changed}")
+
+    audit = {
+        "release_version": version,
+        "tested_source_commit": record["tested_source_commit"],
+        "qualification_sha256": hashlib.sha256(receipt).hexdigest(),
+        "wheel_sha256": hashlib.sha256(wheel_data).hexdigest(),
+        "verified_package_files": len(package),
+    }
+    entries = [_tar_entry_from_path(_regular_file(root / name, name), name, epoch)
+               for name in ("LICENSE", "NOTICE")]
+    entries.extend((
+        _TarEntry(GENERAL_SHAPES_EVIDENCE, "file", 0o644, receipt),
+        _TarEntry("release-audit.json", "file", 0o644, (json.dumps(audit, indent=2) + "\n").encode()),
+    ))
+    _write_tar_gz(output, entries, epoch)
+
+
 def build_release(
     root: Path,
     output_dir: Path,
@@ -935,7 +1002,7 @@ def build_release(
 ) -> ReleaseArtifacts:
     """Build and return the complete release asset set.
 
-    Selecting ``results/final_sweep`` for 2.2.1 requires the block6 qualification.
+    The 2.2.1 and 2.2.2 releases require their H100 qualifications.
     Other versions retain the existing final-sweep verification and local
     smoke-build option. The historical compiled-step campaign is also supported.
     """
@@ -966,8 +1033,9 @@ def build_release(
         raise ReleaseError("campaign manifest requires the results/compiled_step evidence directory")
     metadata = _read_project_metadata(root)
     block6 = final and metadata.version == verify_block6_release.RELEASE_VERSION
-    if block6 and not verify_evidence:
-        raise ReleaseError("the 2.2.1 block6 release requires evidence verification")
+    general_shapes = final and metadata.version == "2.2.2"
+    if (block6 or general_shapes) and not verify_evidence:
+        raise ReleaseError(f"the {metadata.version} release requires evidence verification")
     if block6 and output_dir.is_relative_to(root / verify_block6_release.EVIDENCE_DIR):
         raise ReleaseError("output directory must not be inside the block6 qualification directory")
     qualification = None
@@ -977,7 +1045,7 @@ def build_release(
             qualification = verify_block6_release.verify_qualification(root)
         except (OSError, ValueError, zipfile.BadZipFile) as exc:
             raise ReleaseError(f"block6 qualification failed: {exc}") from exc
-    elif verify_evidence and final:
+    elif verify_evidence and final and not general_shapes:
         try:
             from scripts.verify_final_release import verify_release
         except ModuleNotFoundError:
@@ -990,7 +1058,7 @@ def build_release(
                 final_audit["idlr_speed"] = verify_speed_gates(root, final_audit["idlr"])
             except (ValueError, KeyError) as exc:
                 raise ReleaseError(str(exc)) from exc
-    elif verify_evidence:
+    elif verify_evidence and not general_shapes:
         performance_root = root if performance_source is None else performance_source
         audit_compiled_step_evidence(
             evidence_dir,
@@ -1044,6 +1112,8 @@ def build_release(
                           (json.dumps(audit, indent=2) + "\n").encode())
             )
             _write_tar_gz(evidence, entries, epoch_value)
+        elif general_shapes:
+            _archive_general_shapes_evidence(root, wheel, evidence, epoch_value)
         else:
             _archive_historical_evidence(
                 root, evidence_dir, evidence, epoch_value, final=final, final_audit=final_audit,

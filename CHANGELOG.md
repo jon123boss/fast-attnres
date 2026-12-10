@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.2.2.dev0
+## 2.2.2
 
 - Generalize aligned IDLR training across hidden widths, ranks, token counts,
   and read schedules within the source and padded-tile capacity.
