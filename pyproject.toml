@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fast-attnres"
-version = "2.2.1"
+version = "2.2.2.dev0"
 description = "CUDA BF16 PyTorch operators for standard and sliced low-rank Attention Residuals"
 readme = "README.md"
 requires-python = ">=3.10"

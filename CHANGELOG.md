@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.2.dev0
+
+- Generalize aligned IDLR training across hidden widths, ranks, token counts,
+  and read schedules within the source and padded-tile capacity.
+- Use one grouped history-gradient reduction per read chunk. Correct the
+  RMSNorm adjoint when the forward pass does not cache query–key projections.
+- Size key-affine gradient scratch by token count and preserve per-token
+  writes with deterministic algorithms enabled.
+
 ## 2.2.1
 
 - Initialize learned IDLR query biases and standalone `LearnedQuery` vectors

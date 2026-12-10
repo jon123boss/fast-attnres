@@ -9,7 +9,7 @@ from typing import Literal, NamedTuple
 import torch
 from torch import Tensor, nn
 
-from ._sources import _MAX_SOURCES, _MAX_WIDTH
+from ._sources import _MAX_SOURCES, _MAX_WIDTH, supports_source_block
 from .routing import RoutingTransform, attnres_routed
 
 
@@ -17,6 +17,11 @@ from .routing import RoutingTransform, attnres_routed
 def _is_h100(device_index: int) -> bool:
     """Device properties remain constant for a graph specialized to this CUDA device."""
     return torch.cuda.get_device_name(device_index).startswith("NVIDIA H100")
+
+
+@torch.compiler.assume_constant_result
+def _supports_block_training(device_index: int) -> bool:
+    return torch.version.cuda is not None and torch.cuda.get_device_capability(device_index)[0] >= 8
 
 
 class _ScalarRMSQuery(torch.autograd.Function):
@@ -371,14 +376,13 @@ class IDLRBlock(nn.Module):
         packed = isinstance(history, Tensor)
         width = first_value.shape[-1]
         contiguous = history.is_contiguous() if packed else all(v.is_contiguous() for v in history)
+        block_supported = supports_source_block(width, self.rank, count) and first_value.numel() > 0
         if (torch.compiler.is_compiling() and self.training and torch.is_grad_enabled()
                 and self.key_projection is None and strategy != "direct" and history_mode == "block"
-                and (self.reads in (4, 8) or (self.reads == 6 and not packed))
-                and count <= 16 and self.rank <= width <= 1536
-                and self.rank <= 256 and first_value.numel() >= 64*width and contiguous
+                and block_supported and contiguous and first_value.dtype == torch.bfloat16
                 and (self.key_gain is None or (self.key_gain.is_contiguous() and self.key_gain.device == first_value.device))
                 and (self.key_bias is None or (self.key_bias.is_contiguous() and self.key_bias.device == first_value.device))
-                and first_value.is_cuda and _is_h100(first_value.device.index)):
+                and first_value.is_cuda and _supports_block_training(first_value.device.index)):
             if packed:
                 from ._kernels.idlr_block_training import train_block
             else:

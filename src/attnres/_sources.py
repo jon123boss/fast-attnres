@@ -11,6 +11,17 @@ _EPS = 2**-23
 _SUPPORTED_DTYPE = torch.bfloat16
 _MAX_SOURCES = 129
 _MAX_WIDTH = 8192
+_MAX_BLOCK_HISTORY = 16
+_MAX_BLOCK_TILE_ELEMENTS = 65_536
+
+
+def supports_source_block(width: int, rank: int, sources: int) -> bool:
+    """Check the native block reader's pointer slots and single-CTA tile capacity."""
+    if not (1 <= rank <= width <= _MAX_WIDTH and 1 <= sources <= _MAX_BLOCK_HISTORY):
+        return False
+    # Reserve a slot for the live partial sum and count power-of-two padding.
+    source_tile = 1 << sources.bit_length()
+    return width <= _MAX_BLOCK_TILE_ELEMENTS // source_tile
 
 
 def _normalize_sources(values, name: str) -> tuple[torch.Tensor, ...]:

@@ -192,6 +192,86 @@ def test_compiled_config_training(source, monkeypatch):
             torch.testing.assert_close(x,y,rtol=.03,atol=.007)
 
 
+@pytest.mark.parametrize("width,rank,sources,eligible", [
+    (1536, 384, 8, True),
+    (381, 77, 3, True),
+    (2048, 384, 16, True),
+    (2049, 384, 16, False),
+    (4096, 384, 8, True),
+    (4097, 384, 8, False),
+    (1536, 1537, 8, False),
+    (1536, 384, 17, False),
+    (0, 1, 1, False),
+])
+def test_packed_training_tile_capacity(width, rank, sources, eligible):
+    from attnres._sources import supports_source_block
+
+    assert supports_source_block(width, rank, sources) == eligible
+
+
+@pytest.mark.cuda
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="H100 compiled training")
+@pytest.mark.parametrize("source,s,n,d,r,reads", [
+    ("boundary", 8, 65, 1536, 384, 6),
+    ("boundary", 3, 17, 381, 77, 11),
+    ("boundary", 1, 13, 193, 37, 5),
+    ("boundary", 3, 19, 181, 37, 4),
+    ("value", 3, 31, 387, 77, 6),
+    ("latest", 3, 29, 667, 127, 6),
+])
+def test_compiled_general_packed_training(monkeypatch, source, s, n, d, r, reads):
+    if not torch.cuda.get_device_name().startswith("NVIDIA H100"):
+        pytest.skip("fused H100 dispatch")
+
+    torch.manual_seed(8521)
+    block = IDLRBlock(r, reads, query=IDLRRoute(source, gain="vector"), scale=r**-0.5).cuda()
+    with torch.no_grad():
+        block.query_gain.fill_(0.4)
+        block.query_bias.uniform_(-0.1, 0.1)
+    opts = dict(device="cuda", dtype=torch.bfloat16)
+
+    def leaf(*shape):
+        return (torch.randn(*shape, **opts) * 0.25).requires_grad_()
+
+    first = leaf(n, d)
+    other = leaf(s - 1, n, d)
+    # Reuse an upstream leaf in two packed rows when the block has at least two.
+    entries = (*other.unbind(), first, first) if s > 1 else (first,)
+    packed = torch.stack(entries[-s:])
+    boundary = leaf(n, d)
+    offsets = leaf(reads, n, d)
+    layers = tuple(lambda x, i=i: 0.25 * x + offsets[i] for i in range(reads))
+    expected = reference(block, packed, boundary, layers, "block")
+
+    def ordinary_read(*args, **kwargs):
+        raise AssertionError("eligible packed block fell back to ordinary reads")
+
+    monkeypatch.setattr("attnres.idlr.attnres_routed", ordinary_read)
+
+    def call(history, boundary):
+        return block(history, boundary, layers)
+
+    actual = torch.compile(call, fullgraph=True, dynamic=False,
+                           options={"emulate_precision_casts": True})(packed, boundary)
+    assert isinstance(actual[0], torch.Tensor)
+    torch.testing.assert_close(actual[0][:-1], packed, atol=0, rtol=0)
+    upstream = tuple(leaf(*out.shape).detach() for out in actual)
+    carry = torch.cat((upstream[0][:-1], torch.zeros_like(upstream[0][-1:])))
+    (dcarry,) = torch.autograd.grad(actual[0], packed, carry, retain_graph=True)
+    torch.testing.assert_close(dcarry, carry[:-1], atol=0, rtol=0)
+
+    inputs = (packed, first, boundary, offsets, *block.parameters())
+    got = torch.autograd.grad(actual, inputs, upstream, retain_graph=True, allow_unused=True)
+    want = torch.autograd.grad(expected, inputs, upstream, allow_unused=True)
+    for a, b in zip(actual, expected, strict=True):
+        torch.testing.assert_close(a, b, rtol=0.015, atol=0.012)
+    for a, b in zip(got, want, strict=True):
+        if b is None:
+            assert a is None or torch.count_nonzero(a) == 0
+        else:
+            torch.testing.assert_close(a, b, rtol=0.05, atol=0.012)
+
+
 @pytest.mark.cuda
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="compiled CUDA projected keys")
 @pytest.mark.parametrize("mode", ["block", "full"])
